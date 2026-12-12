@@ -799,7 +799,7 @@ wheels = [
 
 [[package]]
 name = "xlsxturbo"
-version = "1.16.0"
+version = "1.16.1"
 source = { editable = "." }
 
 [package.optional-dependencies]
