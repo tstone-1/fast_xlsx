@@ -57,8 +57,6 @@ refusal is lifted or an upstream issue is filed.
 
 ## Features not exposed yet
 
-- [ ] Rows and columns: hidden rows and columns outside an outline group, default row height,
-  `hide_unused_rows`. Outline groups are `row_groups` and `column_groups`.
 - [ ] Array and dynamic array formulas, and `ignore_errors` for the green error triangles.
 - [ ] Header and footer images in `page_setup` (`&G` is refused until then).
 - [ ] Not possible today: workbook structure protection (the crate writes no

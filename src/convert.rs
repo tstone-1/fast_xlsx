@@ -1241,12 +1241,33 @@ fn temp_file_failure(sheet_name: &str, error: &rust_xlsxwriter::XlsxError) -> Fi
 }
 
 /// Apply what has to be on a worksheet before its first row is written:
-/// `row_groups`, whose levels a `constant_memory` worksheet writes with each
-/// row. Runs once per sheet, with the options of its first entry.
+/// streamed rows carry their height, visibility and outline level. Runs once
+/// per sheet, with the options of its first entry.
 pub(crate) fn start_sheet(
     worksheet: &mut Worksheet,
     opts: &EffectiveOpts<'_>,
 ) -> Result<(), String> {
+    if let Some(view) = opts.sheet_view {
+        // Creating row metadata (including an outline) captures the default height.
+        if let Some(height) = view.default_row_height {
+            worksheet.set_default_row_height(height);
+        }
+        if let Some(hide) = view.hide_unused_rows {
+            worksheet.hide_unused_rows(hide);
+        }
+        for &(first, last) in &view.hidden_rows {
+            for row in first..=last {
+                worksheet
+                    .set_row_hidden(row)
+                    .map_err(|e| format!("sheet_view: 'hidden_rows': {e}"))?;
+            }
+        }
+        for &(first, last) in &view.hidden_columns {
+            worksheet
+                .set_column_range_hidden(first as u16, last as u16)
+                .map_err(|e| format!("sheet_view: 'hidden_columns': {e}"))?;
+        }
+    }
     if let Some(groups) = opts.row_groups {
         apply_row_groups(worksheet, groups)?;
     }

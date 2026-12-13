@@ -21,6 +21,10 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx", sheet_name="Data",
         'show_gridlines': False,
         'show_zeros': False,      # cells holding 0 show empty
         'selection': 'B2',
+        'hidden_rows': ['3', '5:7'],
+        'hidden_columns': ['A'],
+        'default_row_height': 18,
+        'hide_unused_rows': True,
     },
 )
 ```
@@ -43,6 +47,10 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx", sheet_name="Data",
 | `first_tab` | `True` makes this the leftmost tab shown in the tab bar |
 | `summary_rows_below` | `False` puts the button of a row group on the row above it (see [Grouping rows and columns](outline.md#where-the-buttons-go)) |
 | `summary_columns_right` | `False` puts the button of a column group on the column left of it |
+| `hidden_rows` | Row numbers or ranges as strings, such as `['2', '5:10']` |
+| `hidden_columns` | Column letters or ranges, such as `['B', 'D:F']` |
+| `default_row_height` | Height in points from 0.75 to 409.5, rounded to the nearest pixel (0.75 points) |
+| `hide_unused_rows` | `True` hides unused rows across the sheet |
 
 Cells are plain Excel references such as `'B2'` or `'B2:D5'`, in upper or lower case.
 `selection`, `top_left_cell` and `freeze_panes_top_left_cell` are stricter than `cells` and
@@ -51,6 +59,17 @@ column or row (`'B:B'`, `'2:2'`), a row number with a leading zero (`'A01'`) and
 (`' B2 '`, `'B2 : D5'`). Enum strings are lowercase as written here. `show_gridlines` only changes the screen; printed gridlines are
 `page_setup`'s `print_gridlines` (see [Printing](printing.md)). `zoom` does not scale the
 printed page either: that is `page_setup`'s `scale`.
+
+## Row height and visibility
+
+The ranges use Excel labels, so `'1'` means the first worksheet row, including a header
+if present. Ranges include both ends. Hiding keeps the data in the file and adds no
+outline buttons. For buttons, use [outline groups](outline.md).
+
+All four settings work with `constant_memory=True`. For a large blank area, prefer
+`hide_unused_rows=True`. It uses one sheet setting, while `hidden_rows` stores a record
+for each row. In normal mode, [`row_heights`](formatting.md) overrides the default
+for individual rows and takes zero-based indexes.
 
 ## Frozen panes
 

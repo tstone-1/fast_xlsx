@@ -206,7 +206,7 @@ pub(crate) enum SheetVisibility {
 /// keys (`hidden`, `active`, `selected`, `first_tab`) are checked once more
 /// across every sheet of the call, before anything is written, by
 /// `workbook::reject_sheet_state_conflicts`. `None` everywhere is "not set".
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct SheetView {
     /// Percent, 10-400.
     pub(crate) zoom: Option<u16>,
@@ -230,6 +230,11 @@ pub(crate) struct SheetView {
     /// "Summary columns to right of detail"; `False` puts the button on the
     /// column left of a column group.
     pub(crate) summary_columns_right: Option<bool>,
+    /// Inclusive, zero-based spans, merged and sorted.
+    pub(crate) hidden_rows: Vec<(u32, u32)>,
+    pub(crate) hidden_columns: Vec<(u32, u32)>,
+    pub(crate) default_row_height: Option<f64>,
+    pub(crate) hide_unused_rows: Option<bool>,
 }
 
 /// One group of `row_groups` or `column_groups`: the zero-based first and last

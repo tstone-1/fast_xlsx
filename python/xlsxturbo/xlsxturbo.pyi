@@ -446,7 +446,9 @@ def df_to_xlsx(
             freeze_panes_top_left_cell (the first cell shown in the scrolling area;
             needs freeze_panes), hidden (True, False or 'very_hidden'), active,
             selected, first_tab, summary_rows_below and summary_columns_right
-            (default True: where the button of an outline group sits). Cells are
+            (default True: where the button of an outline group sits),
+            hidden_rows (['2:5']), hidden_columns (['B', 'D:F']),
+            default_row_height (0.75-409.5 points), hide_unused_rows (bool). Cells are
             plain references: no '$', sheet name,
             whole column or row, leading zero or space. One sheet is active, the
             first unless another sets active=True, and it cannot be hidden,
@@ -726,7 +728,9 @@ def dfs_to_xlsx(
             freeze_panes_top_left_cell (the first cell shown in the scrolling area;
             needs freeze_panes), hidden (True, False or 'very_hidden'), active,
             selected, first_tab, summary_rows_below and summary_columns_right
-            (default True: where the button of an outline group sits). Cells are
+            (default True: where the button of an outline group sits),
+            hidden_rows (['2:5']), hidden_columns (['B', 'D:F']),
+            default_row_height (0.75-409.5 points), hide_unused_rows (bool). Cells are
             plain references: no '$', sheet name,
             whole column or row, leading zero or space. One sheet is active, the
             first unless another sets active=True, and it cannot be hidden,

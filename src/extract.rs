@@ -913,6 +913,26 @@ impl OutlineAxis {
         }
     }
 
+    fn range(self, text: &str, context: &str) -> PyResult<(u32, u32)> {
+        let (first_text, last_text) = text.split_once(':').unwrap_or((text, text));
+        let (Some(first), Some(last)) = (self.index(first_text), self.index(last_text)) else {
+            return Err(crate::errors::configuration(format!(
+                "{}: '{}' is not a {} range such as {}",
+                context,
+                text,
+                self.unit(),
+                self.example()
+            )));
+        };
+        if first > last {
+            return Err(crate::errors::configuration(format!(
+                "{}: '{}' ends before it starts",
+                context, text
+            )));
+        }
+        Ok((first, last))
+    }
+
     /// A zero-based index as Excel writes it: `5` or `C`.
     fn name(self, index: u32) -> String {
         match self {
@@ -1029,22 +1049,7 @@ fn extract_outline_groups(
                 pytype_name(&range_item)
             ))
         })?;
-        let (first_text, last_text) = text.split_once(':').unwrap_or((&text, &text));
-        let (Some(first), Some(last)) = (axis.index(first_text), axis.index(last_text)) else {
-            return Err(crate::errors::configuration(format!(
-                "{}: '{}' is not a {} range such as {}",
-                context,
-                text,
-                axis.unit(),
-                axis.example()
-            )));
-        };
-        if first > last {
-            return Err(crate::errors::configuration(format!(
-                "{}: '{}' ends before it starts",
-                context, text
-            )));
-        }
+        let (first, last) = axis.range(&text, &context)?;
         groups.push(OutlineGroup {
             first,
             last,
@@ -2484,6 +2489,45 @@ pub(crate) fn extract_page_setup(
     Ok(setup)
 }
 
+/// Keep ranges compact. Repeated or overlapping spans must not make us walk
+/// the same rows repeatedly, particularly for a range reaching the grid edge.
+fn hidden_ranges(
+    dict: &Bound<'_, pyo3::types::PyDict>,
+    context: &str,
+    key: &str,
+    axis: OutlineAxis,
+) -> PyResult<Vec<(u32, u32)>> {
+    let Some(value) = page_setup_value(dict, key)? else {
+        return Ok(Vec::new());
+    };
+    let list = sequence_as_list(&value)?.ok_or_else(|| {
+        crate::errors::configuration_type(format!(
+            "{context}: '{key}' must be a sequence of ranges"
+        ))
+    })?;
+    let mut ranges = Vec::with_capacity(list.len());
+    for (i, item) in list.iter().enumerate() {
+        let label = format!("{context}: '{key}'[{i}]");
+        let text: String = item.extract().map_err(|_| {
+            crate::errors::configuration_type(format!(
+                "{label} must be a string, got {}",
+                pytype_name(&item)
+            ))
+        })?;
+        ranges.push(axis.range(&text, &label)?);
+    }
+    ranges.sort_unstable();
+    ranges.dedup_by(|next, current| {
+        if next.0 <= current.1 + 1 {
+            current.1 = current.1.max(next.1);
+            true
+        } else {
+            false
+        }
+    });
+    Ok(ranges)
+}
+
 /// The keys `sheet_view` accepts.
 const SHEET_VIEW_KEYS: &[&str] = &[
     "zoom",
@@ -2500,6 +2544,10 @@ const SHEET_VIEW_KEYS: &[&str] = &[
     "first_tab",
     "summary_rows_below",
     "summary_columns_right",
+    "hidden_rows",
+    "hidden_columns",
+    "default_row_height",
+    "hide_unused_rows",
 ];
 
 /// Excel's zoom range in percent; `Worksheet::set_zoom` prints a warning on
@@ -2704,6 +2752,18 @@ pub(crate) fn extract_sheet_view(
     view.first_tab = page_setup_bool(dict, context, "first_tab")?;
     view.summary_rows_below = page_setup_bool(dict, context, "summary_rows_below")?;
     view.summary_columns_right = page_setup_bool(dict, context, "summary_columns_right")?;
+    view.hidden_rows = hidden_ranges(dict, context, "hidden_rows", OutlineAxis::Rows)?;
+    view.hidden_columns = hidden_ranges(dict, context, "hidden_columns", OutlineAxis::Columns)?;
+    view.hide_unused_rows = page_setup_bool(dict, context, "hide_unused_rows")?;
+    if let Some(value) = page_setup_value(dict, "default_row_height")? {
+        let height = extract_dimension_value(&value, context, "default_row_height", "height")?;
+        if !(0.75..=409.5).contains(&height) {
+            return Err(crate::errors::configuration(format!(
+                "{context}: 'default_row_height' must be between 0.75 and 409.5 points, got {height}"
+            )));
+        }
+        view.default_row_height = Some(height);
+    }
 
     if view.is_hidden() {
         if let Some(key) = [

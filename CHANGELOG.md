@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sheet_view` accepts `hidden_rows`, `hidden_columns`, `default_row_height` and
+  `hide_unused_rows`, including in constant-memory exports.
 - `read_only_recommended=True` asks Excel to suggest opening a DataFrame export read-only.
   Readers can still edit the workbook.
 - `page_setup` accepts a single cell or whole columns for `print_area`, column ranges

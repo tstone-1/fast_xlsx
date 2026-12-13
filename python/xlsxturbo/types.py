@@ -1144,6 +1144,10 @@ class SheetViewOptions(TypedDict, total=False):
     first_tab: bool  # Leftmost tab shown in the tab bar; default the first sheet
     summary_rows_below: bool  # Outline button of a row group below it, default True; False puts it above
     summary_columns_right: bool  # Outline button of a column group right of it, default True; False: left
+    hidden_rows: Sequence[str]  # Excel rows, e.g. ["2", "5:10"]
+    hidden_columns: Sequence[str]  # Excel columns, e.g. ["B", "D:F"]
+    default_row_height: float  # Points, 0.75 to 409.5
+    hide_unused_rows: bool  # Hide unused rows without listing them individually
 
 
 class _RowGroupRequired(TypedDict):
