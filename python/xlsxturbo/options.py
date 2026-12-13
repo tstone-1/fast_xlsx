@@ -74,6 +74,7 @@ from xlsxturbo.types import (
     DocumentProperties,
     HeaderFormat,
     HyperlinkOptions,
+    IgnoreError,
     ImageDataOptions,
     ImageOptions,
     PageSetupOptions,
@@ -183,6 +184,7 @@ class ExportOptions:
     row_heights: Mapping[int, int | float] | None = _UNSET
     row_groups: Sequence[str | RowGroup] | None = _UNSET
     column_groups: Sequence[str | ColumnGroup] | None = _UNSET
+    ignore_errors: Mapping[str, IgnoreError] | None = _UNSET
 
     # Excel table
     table_style: str | None = _UNSET

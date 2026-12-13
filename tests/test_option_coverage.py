@@ -334,6 +334,13 @@ def _check_row_groups(path: str, _factory: PathFactory) -> None:
     assert '<row r="1" spans="1:2">' in xml
 
 
+def _check_ignore_errors(path: str, _factory: PathFactory) -> None:
+    """The named warning is suppressed only for the requested range."""
+    xlsxturbo.df_to_xlsx(_base_df(), path, ignore_errors={"A2:A3": "number_stored_as_text"})
+    with zipfile.ZipFile(path) as zf:
+        assert b'<ignoredError sqref="A2:A3" numberStoredAsText="1"/>' in zf.read("xl/worksheets/sheet1.xml")
+
+
 def _check_column_groups(path: str, _factory: PathFactory) -> None:
     """The column group must reach the columns' outline level."""
     xlsxturbo.df_to_xlsx(_base_df(), path, column_groups=["B"])
@@ -399,6 +406,7 @@ COVERAGE: dict[str, Callable[[str, PathFactory], None]] = {
     "table_options": _check_table_options,
     "row_groups": _check_row_groups,
     "column_groups": _check_column_groups,
+    "ignore_errors": _check_ignore_errors,
 }
 
 

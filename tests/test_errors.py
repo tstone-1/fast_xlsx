@@ -535,6 +535,7 @@ NESTED_TYPE_PROBES: dict[str, dict[str, Any]] = {
     "cells": {"cells": {1: "value"}},
     "row_groups": {"row_groups": [{"rows": "2:3", "collapsed": "yes"}]},
     "column_groups": {"column_groups": [5]},
+    "ignore_errors": {"ignore_errors": {"B2": 1}},
     # A scalar, but validated by `extract_startrow` rather than the binding, so
     # a `bool` is refused rather than silently read as row 1.
     "startrow": {"startrow": "2"},

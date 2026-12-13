@@ -237,6 +237,13 @@ pub(crate) struct SheetView {
     pub(crate) hide_unused_rows: Option<bool>,
 }
 
+/// One worksheet warning to suppress over a validated, inclusive rectangle.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct IgnoredError {
+    pub(crate) area: (u32, u16, u32, u16),
+    pub(crate) kind: rust_xlsxwriter::IgnoreError,
+}
+
 /// One group of `row_groups` or `column_groups`: the zero-based first and last
 /// row or column, and whether the group opens collapsed (its rows or columns
 /// hidden). Validated at extract time: within Excel's grid, nested or apart
@@ -1048,6 +1055,7 @@ pub(crate) struct SheetConfig {
     pub(crate) table_options: Option<TableOptions>,
     pub(crate) row_groups: Option<Vec<OutlineGroup>>,
     pub(crate) column_groups: Option<Vec<OutlineGroup>>,
+    pub(crate) ignore_errors: Option<IndexMap<String, IgnoredError>>,
 }
 
 /// Where a sheet's panes are frozen.
@@ -1260,6 +1268,7 @@ define_options! {
     table_options: TableOptions,
     row_groups: Vec<OutlineGroup>,
     column_groups: Vec<OutlineGroup>,
+    ignore_errors: IndexMap<String, IgnoredError>,
 }
 
 /// The complex options addressed by an absolute cell reference. On a sheet that
@@ -1303,6 +1312,7 @@ pub(crate) const WHOLE_SHEET_OPTIONS: &[&str] = &[
     "protection",
     "row_groups",
     "column_groups",
+    "ignore_errors",
 ];
 
 impl<'a> EffectiveOpts<'a> {
@@ -1313,8 +1323,8 @@ impl<'a> EffectiveOpts<'a> {
     /// workbook-wide `cells` or `images` is applied once per sheet, with the
     /// first entry. `column_widths` is the sheet's, decided by the first entry;
     /// the frame needs it only to know whether to estimate its widths.
-    /// `page_setup`, `sheet_view`, `protection`, `row_groups` and
-    /// `column_groups` stay as merged: only the first entry's is applied, by
+    /// `page_setup`, `sheet_view`, `protection`, `row_groups`,
+    /// `column_groups` and `ignore_errors` stay as merged: only the first entry's is applied, by
     /// `start_sheet` or `finish_sheet`, and a later entry that sets one is
     /// refused.
     ///

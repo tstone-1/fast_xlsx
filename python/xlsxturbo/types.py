@@ -74,6 +74,7 @@ __all__ = [
     "DocumentProperties",
     "HeaderFormat",
     "HyperlinkOptions",
+    "IgnoreError",
     "ImageDataOptions",
     "ImageOptions",
     "ObjectMovement",
@@ -1162,6 +1163,19 @@ class RowGroup(_RowGroupRequired, total=False):
     collapsed: bool  # Hide the rows when the workbook opens; default False
 
 
+IgnoreError = Literal[
+    "number_stored_as_text",
+    "formula_error",
+    "formula_differs",
+    "formula_refers_to_empty_cells",
+    "formula_omits_cells",
+    "data_validation_error",
+    "two_digit_text_year",
+    "unlocked_cells_with_formula",
+    "inconsistent_column_formula",
+]
+
+
 class _ColumnGroupRequired(TypedDict):
     """Required fields of :class:`ColumnGroup`."""
 
@@ -1289,7 +1303,7 @@ class SheetOptions(TypedDict, total=False):
     column_formats, conditional_formats, formula_columns, merged_ranges,
     hyperlinks, comments, validations, rich_text, images, checkboxes,
     textboxes, charts, sparklines, pivot_tables, cells, page_setup,
-    sheet_view, protection, table_options, row_groups, column_groups): passing an explicitly
+    sheet_view, protection, table_options, row_groups, column_groups, ignore_errors): passing an explicitly
     empty dict/list for a sheet
     disables that global default for that sheet rather than falling back to
     it; ``protection=False`` does the same. Omitting the key entirely (or passing None) still falls back to the
@@ -1338,4 +1352,5 @@ class SheetOptions(TypedDict, total=False):
     protection: ProtectionOptions | bool | None  # Sheet protection; only the first entry for a sheet may set it
     table_options: TableOptions | None  # Total row, banding and filter of this frame's table
     row_groups: Sequence[str | RowGroup] | None  # Outline groups; only the first entry for a sheet may set it
+    ignore_errors: Mapping[str, IgnoreError] | None  # One warning per cell or range, set on the first entry
     column_groups: Sequence[str | ColumnGroup] | None  # Outline groups; only the first entry for a sheet may set it

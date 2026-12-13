@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ignore_errors` suppresses specific Excel warning indicators on cells or ranges
+  without changing the saved values or formulas.
 - `sheet_view` accepts `hidden_rows`, `hidden_columns`, `default_row_height` and
   `hide_unused_rows`, including in constant-memory exports.
 - `read_only_recommended=True` asks Excel to suggest opening a DataFrame export read-only.

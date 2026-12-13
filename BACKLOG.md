@@ -57,7 +57,7 @@ refusal is lifted or an upstream issue is filed.
 
 ## Features not exposed yet
 
-- [ ] Array and dynamic array formulas, and `ignore_errors` for the green error triangles.
+- [ ] Array and dynamic array formulas.
 - [ ] Header and footer images in `page_setup` (`&G` is refused until then).
 - [ ] Not possible today: workbook structure protection (the crate writes no
   `<workbookProtection>`).

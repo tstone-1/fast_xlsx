@@ -88,3 +88,17 @@ pub(crate) fn apply_sheet_view(worksheet: &mut Worksheet, view: &SheetView) -> R
     }
     Ok(())
 }
+
+/// Warning indicators are worksheet metadata. No previously written cell is revisited.
+pub(crate) fn apply_ignore_errors(
+    worksheet: &mut Worksheet,
+    rules: &indexmap::IndexMap<String, crate::types::IgnoredError>,
+) -> Result<(), String> {
+    for (address, rule) in rules {
+        let (top, left, bottom, right) = rule.area;
+        worksheet
+            .ignore_error_range(top, left, bottom, right, rule.kind)
+            .map_err(|e| format!("ignore_errors['{address}']: {e}"))?;
+    }
+    Ok(())
+}

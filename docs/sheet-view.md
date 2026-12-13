@@ -71,6 +71,40 @@ All four settings work with `constant_memory=True`. For a large blank area, pref
 for each row. In normal mode, [`row_heights`](formatting.md) overrides the default
 for individual rows and takes zero-based indexes.
 
+## Excel warning indicators
+
+If an identifier such as `"001"` is meant to stay text, pass `ignore_errors` directly
+to the export function to suppress Excel's green triangle for that check. The cell
+value and type stay the same. Formula errors still display their error values.
+
+```python
+import pandas as pd
+import xlsxturbo
+
+df = pd.DataFrame({'ID': ['001', '002'], 'Quantity': [12, 7]})
+xlsxturbo.df_to_xlsx(df, "orders.xlsx", ignore_errors={'A2:A3': 'number_stored_as_text'})
+```
+
+Map each cell or rectangular range to one of the following checks. Use worksheet
+addresses, including any header rows and offsets. A cell can have only one rule.
+Overlapping ranges raise `ConfigurationError`, even if the rules match.
+
+| Rule | Warning to suppress |
+|---|---|
+| `number_stored_as_text` | A number stored as text |
+| `formula_error` | A formula evaluates to an error |
+| `formula_differs` | A formula differs from its neighbours |
+| `formula_refers_to_empty_cells` | A formula refers to empty cells |
+| `formula_omits_cells` | A formula leaves cells out of a range |
+| `data_validation_error` | A table cell fails data validation |
+| `two_digit_text_year` | A text date uses a two-digit year |
+| `unlocked_cells_with_formula` | An unlocked cell contains a formula |
+| `inconsistent_column_formula` | A formula differs from its table column's formula |
+
+The mapping applies once per worksheet and works with `constant_memory=True`.
+For `dfs_to_xlsx`, set it on the first entry for a sheet. An empty mapping on
+that entry disables the workbook-wide default for that sheet.
+
 ## Frozen panes
 
 `freeze_panes` is still its own keyword argument. `freeze_panes_top_left_cell` scrolls the

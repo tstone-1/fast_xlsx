@@ -140,7 +140,7 @@ Which entry an option belongs to depends on what the option describes:
 | The option describes | Options | Rule |
 |---|---|---|
 | The frame | `header`, `table_style`, `table_name`, `table_options`, `autofilter`, `startrow`, `header_format`, `column_formats`, `conditional_formats`, `formula_columns`, `validations` | Each entry has its own. A keyword argument is the default for every frame |
-| The whole sheet | `autofit`, `freeze_panes`, `tab_color`, `column_widths`, `row_heights`, `page_setup`, `sheet_view`, `protection`, `row_groups`, `column_groups` | The first entry for the sheet sets them. A later entry that sets one raises `ConfigurationError` |
+| The whole sheet | `autofit`, `freeze_panes`, `tab_color`, `column_widths`, `row_heights`, `page_setup`, `sheet_view`, `protection`, `row_groups`, `column_groups`, `ignore_errors` | The first entry for the sheet sets them. A later entry that sets one raises `ConfigurationError` |
 | A cell reference | `cells`, `merged_ranges`, `hyperlinks`, `comments`, `rich_text`, `images`, `checkboxes`, `textboxes`, `charts`, `sparklines`, `pivot_tables` | Each entry applies what its own options dict gives. A keyword argument is applied once per sheet |
 
 - `autofit` fits each column to the longest content of all frames on the sheet.

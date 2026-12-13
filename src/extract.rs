@@ -50,6 +50,7 @@ const SHEET_OPTION_NAMES: &[&str] = &[
     "table_options",
     "row_groups",
     "column_groups",
+    "ignore_errors",
 ];
 
 /// Helper: extract a nested option value, classifying a conversion failure as a
@@ -358,6 +359,13 @@ pub(crate) fn extract_sheet_info<'py>(
         );
 
         extract_dict_field!(opts, config, "cells", cells, extract_cells);
+        extract_dict_field!(
+            opts,
+            config,
+            "ignore_errors",
+            ignore_errors,
+            extract_ignore_errors
+        );
 
         // Extract complex list fields
         extract_list_field!(
@@ -856,6 +864,79 @@ pub(crate) fn extract_formula_columns(
         formulas.insert(col_str, formula_str);
     }
     Ok(formulas)
+}
+
+/// Excel can store only one ignored error rule per cell. The writer catches
+/// exact duplicates but lets partial overlaps through.
+pub(crate) fn extract_ignore_errors(
+    dict: &Bound<'_, pyo3::types::PyDict>,
+) -> PyResult<IndexMap<String, crate::types::IgnoredError>> {
+    use crate::types::IgnoredError;
+    use rust_xlsxwriter::IgnoreError::*;
+    const RULES: &[(&str, rust_xlsxwriter::IgnoreError)] = &[
+        ("number_stored_as_text", NumberStoredAsText),
+        ("formula_error", FormulaError),
+        ("formula_differs", FormulaDiffers),
+        ("formula_refers_to_empty_cells", FormulaRefersToEmptyCells),
+        ("formula_omits_cells", FormulaOmitsCells),
+        ("data_validation_error", DataValidationError),
+        ("two_digit_text_year", TwoDigitTextYear),
+        ("unlocked_cells_with_formula", UnlockedCellsWithFormula),
+        ("inconsistent_column_formula", InconsistentColumnFormula),
+    ];
+    let mut rules = IndexMap::with_capacity(dict.len());
+    for (key, value) in dict.iter() {
+        let address = option_text(&key, "ignore_errors", "range")?;
+        let name = option_text(&value, "ignore_errors", &format!("'{address}'"))?;
+        let area = crate::parse::parse_anchored_range(&address).map_err(|e| {
+            crate::errors::configuration(format!("ignore_errors['{address}']: {e}"))
+        })?;
+        let kind = RULES
+            .iter()
+            .find_map(|&(label, kind)| (label == name).then_some(kind))
+            .ok_or_else(|| {
+                let allowed = RULES.iter().map(|r| r.0).collect::<Vec<_>>().join(", ");
+                crate::errors::configuration(format!(
+                    "ignore_errors['{address}']: unknown rule '{name}'. Valid: {allowed}"
+                ))
+            })?;
+        rules.insert(address, IgnoredError { area, kind });
+    }
+    reject_overlapping_error_rules(&rules)?;
+    Ok(rules)
+}
+
+/// Sweep row boundaries, keeping the active, disjoint column intervals ordered.
+/// Even a full-sheet range costs two events. End events precede starts on the
+/// same row so adjacent ranges never conflict.
+fn reject_overlapping_error_rules(
+    rules: &IndexMap<String, crate::types::IgnoredError>,
+) -> PyResult<()> {
+    let mut events = Vec::with_capacity(rules.len() * 2);
+    for (address, rule) in rules {
+        let (top, left, bottom, right) = rule.area;
+        events.push((top, true, left, right, address));
+        events.push((bottom + 1, false, left, right, address));
+    }
+    events.sort_unstable();
+    let mut active = BTreeMap::new();
+    for (_, start, left, right, address) in events {
+        if !start {
+            active.remove(&left);
+            continue;
+        }
+        // If the rightmost candidate ends before our start, all earlier
+        // disjoint intervals must also end before our start.
+        if let Some((_, &(end, other))) = active.range(..=right).next_back() {
+            if end >= left {
+                return Err(crate::errors::configuration(format!(
+                    "ignore_errors: '{address}' and '{other}' overlap. Use one rule per cell"
+                )));
+            }
+        }
+        active.insert(left, (right, address));
+    }
+    Ok(())
 }
 
 /// Which grid axis an outline option groups: rows of `row_groups` or columns

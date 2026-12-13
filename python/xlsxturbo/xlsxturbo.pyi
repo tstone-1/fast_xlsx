@@ -38,6 +38,7 @@ from xlsxturbo.types import (
     DocumentProperties as DocumentProperties,
     HeaderFormat as HeaderFormat,
     HyperlinkOptions as HyperlinkOptions,
+    IgnoreError as IgnoreError,
     ImageDataOptions as ImageDataOptions,
     ImageOptions as ImageOptions,
     ObjectMovement as ObjectMovement,
@@ -105,6 +106,7 @@ __all__ = [
     "FrameOverlapError",
     "HeaderFormat",
     "HyperlinkOptions",
+    "IgnoreError",
     "ImageDataOptions",
     "ImageOptions",
     "InputDataError",
@@ -283,6 +285,7 @@ def df_to_xlsx(
     row_groups: Sequence[str | RowGroup] | None = None,
     column_groups: Sequence[str | ColumnGroup] | None = None,
     read_only_recommended: bool = False,
+    ignore_errors: Mapping[str, IgnoreError] | None = None,
 ) -> tuple[int, int]:
     """Convert a pandas or polars DataFrame to XLSX format.
 
@@ -522,6 +525,9 @@ def df_to_xlsx(
             sheet_view summary_rows_below=False. Describes the whole sheet; works
             with constant_memory.
             Example: ['3:6', {'rows': '8:12', 'collapsed': True}]
+        ignore_errors: Map non-overlapping cell references or ranges to IgnoreError
+            values, e.g. {"A2:A20": "number_stored_as_text"}. Applies once per sheet,
+            including in constant_memory mode.
         column_groups: Outline groups of columns (default: None), as row_groups:
             ranges such as 'C:E' or 'C', or {'columns': 'C:E', 'collapsed': True}
             dicts. The button is on the column right of a group, or left of it with
@@ -582,6 +588,7 @@ def dfs_to_xlsx(
     row_groups: Sequence[str | RowGroup] | None = None,
     column_groups: Sequence[str | ColumnGroup] | None = None,
     read_only_recommended: bool = False,
+    ignore_errors: Mapping[str, IgnoreError] | None = None,
 ) -> list[tuple[int, int]]:
     """Write multiple DataFrames to separate sheets in a single workbook.
 
@@ -591,7 +598,7 @@ def dfs_to_xlsx(
             ``startrow``. The frames may not overlap, and the first tuple for a sheet
             sets ``autofit``, ``freeze_panes``, ``tab_color``, ``column_widths``,
             ``row_heights``, ``page_setup``, ``sheet_view``, ``protection``,
-            ``row_groups`` and ``column_groups``; each tuple has its own
+            ``row_groups``, ``column_groups`` and ``ignore_errors``; each tuple has its own
             ``table_options``.
         output_path: Path for the output XLSX file, or a binary file-like
             object (``io.BytesIO``, a file opened ``"wb"``) to write it into.
@@ -803,6 +810,9 @@ def dfs_to_xlsx(
             sheet_view summary_rows_below=False. Describes the whole sheet; works
             with constant_memory.
             Example: ['3:6', {'rows': '8:12', 'collapsed': True}]
+        ignore_errors: Map non-overlapping cell references or ranges to IgnoreError
+            values, e.g. {"A2:A20": "number_stored_as_text"}. Applies once per sheet,
+            including in constant_memory mode.
         column_groups: Outline groups of columns (default: None), as row_groups:
             ranges such as 'C:E' or 'C', or {'columns': 'C:E', 'collapsed': True}
             dicts. The button is on the column right of a group, or left of it with

@@ -22,7 +22,7 @@ from collections import OrderedDict, UserDict
 from dataclasses import fields
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 import pytest
@@ -61,6 +61,15 @@ def _parts(path: Path) -> dict[str, bytes]:
 
 class TestNarrowAnnotations:
     """A dict annotated with one member of the value union is accepted."""
+
+    def test_ignore_errors(self, tmp_xlsx: str) -> None:
+        """A read-only mapping with a single literal value works through all interfaces."""
+        rules: MappingProxyType[str, Literal["formula_error"]] = MappingProxyType({"A2": "formula_error"})
+        xlsxturbo.df_to_xlsx(_frame(), tmp_xlsx, ignore_errors=rules)
+        options: SheetOptions = {"ignore_errors": rules}
+        xlsxturbo.dfs_to_xlsx([(_frame(), "S", options)], tmp_xlsx, **ExportOptions(ignore_errors=rules).as_kwargs())
+        with zipfile.ZipFile(tmp_xlsx) as workbook:
+            assert b'<ignoredError sqref="A2" evalError="1"/>' in workbook.read("xl/worksheets/sheet1.xml")
 
     def test_cells(self, tmp_xlsx: str) -> None:
         """The case from the report: every cell is text."""

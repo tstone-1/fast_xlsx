@@ -3,11 +3,11 @@
 use crate::apply::{
     apply_cells, apply_charts, apply_checkboxes, apply_column_groups, apply_column_total,
     apply_column_widths, apply_column_widths_with_autofit_cap, apply_comments,
-    apply_conditional_formats, apply_formula_columns, apply_hyperlinks, apply_images,
-    apply_merged_ranges, apply_page_setup, apply_protection, apply_rich_text, apply_row_groups,
-    apply_sheet_view, apply_sparklines, apply_table_options, apply_textboxes, apply_validations,
-    cell_writes, plan_pivot_tables, reject_total_row_writes, table_headers, CellWriteSpan,
-    FrameArea, PivotRequest,
+    apply_conditional_formats, apply_formula_columns, apply_hyperlinks, apply_ignore_errors,
+    apply_images, apply_merged_ranges, apply_page_setup, apply_protection, apply_rich_text,
+    apply_row_groups, apply_sheet_view, apply_sparklines, apply_table_options, apply_textboxes,
+    apply_validations, cell_writes, plan_pivot_tables, reject_total_row_writes, table_headers,
+    CellWriteSpan, FrameArea, PivotRequest,
 };
 use crate::errors::FileFailure;
 use crate::parse::{
@@ -1344,6 +1344,7 @@ const CONSTANT_MEMORY_SAFE_OPTIONS: &[&str] = &[
     "protection",
     "row_groups",
     "column_groups",
+    "ignore_errors",
 ];
 
 /// Emit a `RuntimeWarning` listing the features that `constant_memory` mode
@@ -1522,6 +1523,9 @@ pub(crate) fn finish_sheet(
     col_count: u16,
     content_widths: &[f64],
 ) -> Result<(), String> {
+    if let Some(rules) = opts.ignore_errors {
+        apply_ignore_errors(worksheet, rules)?;
+    }
     if let Some(setup) = opts.page_setup {
         apply_page_setup(worksheet, setup)?;
     }

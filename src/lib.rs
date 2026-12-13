@@ -32,11 +32,11 @@ use convert::{
 use extract::{
     extract_cells, extract_charts, extract_checkboxes, extract_column_formats,
     extract_column_groups, extract_column_widths, extract_comments, extract_conditional_formats,
-    extract_formula_columns, extract_header_format, extract_hyperlinks, extract_images,
-    extract_merged_ranges, extract_page_setup, extract_pivot_tables, extract_protection,
-    extract_rich_text, extract_row_groups, extract_row_heights, extract_sheet_info,
-    extract_sheet_view, extract_sparklines, extract_table_options, extract_textboxes,
-    extract_validations,
+    extract_formula_columns, extract_header_format, extract_hyperlinks, extract_ignore_errors,
+    extract_images, extract_merged_ranges, extract_page_setup, extract_pivot_tables,
+    extract_protection, extract_rich_text, extract_row_groups, extract_row_heights,
+    extract_sheet_info, extract_sheet_view, extract_sparklines, extract_table_options,
+    extract_textboxes, extract_validations,
 };
 use types::pytype_name;
 use types::ExtractedOptions;
@@ -330,6 +330,7 @@ struct RawOptions<'a, 'py> {
     table_options: Option<&'a Bound<'py, PyAny>>,
     row_groups: Option<&'a Bound<'py, PyAny>>,
     column_groups: Option<&'a Bound<'py, PyAny>>,
+    ignore_errors: Option<&'a Bound<'py, PyAny>>,
 }
 
 /// Extract and validate all optional write parameters from Python into typed Rust structs.
@@ -453,6 +454,10 @@ fn extract_options(raw: &RawOptions<'_, '_>, sheet: Option<&str>) -> PyResult<Ex
             .row_groups
             .map(|v| require_list(v, "row_groups").and_then(|l| extract_row_groups(&l)))
             .transpose()?,
+        ignore_errors: raw
+            .ignore_errors
+            .map(|v| require_dict(v, "ignore_errors").and_then(|d| extract_ignore_errors(&d)))
+            .transpose()?,
         column_groups: raw
             .column_groups
             .map(|v| require_list(v, "column_groups").and_then(|l| extract_column_groups(&l)))
@@ -533,6 +538,7 @@ fn reject_whole_sheet_options(
         ("protection", config.protection.is_some()),
         ("row_groups", config.row_groups.is_some()),
         ("column_groups", config.column_groups.is_some()),
+        ("ignore_errors", config.ignore_errors.is_some()),
     ];
     match set.iter().find(|(_, present)| *present) {
         Some((option, _)) => Err(errors::configuration(format!(
@@ -958,6 +964,9 @@ fn csv_to_xlsx(
 ///                 with sheet_view summary_rows_below=False. Describes the whole sheet;
 ///                 works with constant_memory.
 ///                 Example: ["3:6", {"rows": "8:12", "collapsed": True}]
+///     ignore_errors: Map non-overlapping cell references or ranges to Excel warnings
+///                    to suppress, e.g. {"A2:A20": "number_stored_as_text"}. Applies
+///                    once per sheet, including in constant_memory mode.
 ///     column_groups: Outline groups of columns (default: None), as row_groups: ranges
 ///                    such as "C:E" or "C", or {"columns": "C:E", "collapsed": True}
 ///                    dicts. The button is on the column right of a group, or left of
@@ -1031,6 +1040,7 @@ fn csv_to_xlsx(
     row_groups = None,
     column_groups = None,
     read_only_recommended = false,
+    ignore_errors = None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn df_to_xlsx<'py>(
@@ -1075,6 +1085,7 @@ fn df_to_xlsx<'py>(
     row_groups: Option<&Bound<'py, PyAny>>,
     column_groups: Option<&Bound<'py, PyAny>>,
     read_only_recommended: bool,
+    ignore_errors: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<(u32, u16)> {
     let output = OutputArg::from_py(output_path)?;
     require_supported_dataframe(df, None)?;
@@ -1110,6 +1121,7 @@ fn df_to_xlsx<'py>(
             table_options,
             row_groups,
             column_groups,
+            ignore_errors,
         },
         Some(sheet_name),
     )?;
@@ -1219,15 +1231,15 @@ fn version() -> &'static str {
 ///             Several tuples may name the same sheet: each writes its frame at
 ///             its own startrow. The frames may not overlap, and the first tuple
 ///             for a sheet sets autofit, freeze_panes, tab_color, column_widths,
-///             row_heights, page_setup, sheet_view, protection, row_groups and
-///             column_groups; each tuple has
+///             row_heights, page_setup, sheet_view, protection, row_groups,
+///             column_groups and ignore_errors; each tuple has
 ///             its own table_options.
 ///             Options dict keys: header, autofit, table_style, freeze_panes,
 ///             autofilter, tab_color, column_widths, row_heights, table_name, header_format, column_formats,
 ///             conditional_formats, formula_columns, merged_ranges, hyperlinks,
 ///             comments, validations, rich_text, images, checkboxes, textboxes, charts,
 ///             sparklines, pivot_tables, cells, startrow, page_setup, sheet_view,
-///             protection, table_options, row_groups, column_groups
+///             protection, table_options, row_groups, column_groups, ignore_errors
 ///     output_path: Path for the output XLSX file, or a binary file-like
 ///         object (io.BytesIO, a file opened 'wb') to write the workbook into
 ///     header: Include column names as header row (default: True)
@@ -1444,6 +1456,9 @@ fn version() -> &'static str {
 ///                 with sheet_view summary_rows_below=False. Describes the whole sheet;
 ///                 works with constant_memory.
 ///                 Example: ["3:6", {"rows": "8:12", "collapsed": True}]
+///     ignore_errors: Map non-overlapping cell references or ranges to Excel warnings
+///                    to suppress, e.g. {"A2:A20": "number_stored_as_text"}. Applies
+///                    once per sheet, including in constant_memory mode.
 ///     column_groups: Outline groups of columns (default: None), as row_groups: ranges
 ///                    such as "C:E" or "C", or {"columns": "C:E", "collapsed": True}
 ///                    dicts. The button is on the column right of a group, or left of
@@ -1519,6 +1534,7 @@ fn version() -> &'static str {
     row_groups = None,
     column_groups = None,
     read_only_recommended = false,
+    ignore_errors = None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn dfs_to_xlsx<'py>(
@@ -1562,6 +1578,7 @@ fn dfs_to_xlsx<'py>(
     row_groups: Option<&Bound<'py, PyAny>>,
     column_groups: Option<&Bound<'py, PyAny>>,
     read_only_recommended: bool,
+    ignore_errors: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Vec<(u32, u16)>> {
     let output = OutputArg::from_py(output_path)?;
     if sheets.is_empty() {
@@ -1605,6 +1622,7 @@ fn dfs_to_xlsx<'py>(
             table_options,
             row_groups,
             column_groups,
+            ignore_errors,
         },
         None,
     )?;

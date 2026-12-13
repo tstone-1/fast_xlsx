@@ -43,6 +43,7 @@ SAMPLE_VALUES: dict[str, Any] = {
     "tab_color": "#4472C4",
     "compression_level": 1,
     "read_only_recommended": True,
+    "ignore_errors": {"A2:A20": "number_stored_as_text"},
     "startrow": 2,
     "column_widths": {0: 30},
     "row_heights": {0: 22},

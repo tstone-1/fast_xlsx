@@ -104,14 +104,21 @@ class TestGeneratorParsers:
         assert len(fields) > 10, f"expected many complex options, parsed {len(fields)}: {fields}"
         assert "charts" in fields
 
-    def test_constant_memory_safe_is_small_and_specific(self) -> None:
-        """The safe list is short by design; a surprise addition should be noticed."""
+    def test_constant_memory_safe_options(self) -> None:
+        """A count alone misses a removed option replaced by an unsafe one."""
         safe = _load_generator().parse_constant_memory_safe()
-        assert safe, "CONSTANT_MEMORY_SAFE_OPTIONS parsed to zero entries"
-        assert len(safe) <= 9, (
-            f"the constant_memory safe list grew to {len(safe)} ({safe}). That is allowed, but it "
-            "should be a deliberate decision -- update this bound if so."
-        )
+        assert sorted(safe) == [
+            "column_formats",
+            "column_groups",
+            "column_widths",
+            "header_format",
+            "ignore_errors",
+            "page_setup",
+            "pivot_tables",
+            "protection",
+            "row_groups",
+            "sheet_view",
+        ]
 
     def test_constant_memory_prose_states_only_computed_counts(self) -> None:
         """Every count in the constant_memory paragraph is one the generator computed.
