@@ -12,7 +12,7 @@ file on disk when a write fails.
 - **Empty strings**: An empty string is written as an empty cell, the same as `None`, so `ISBLANK` is `TRUE` and `COUNTA` skips it. Excel can also hold a cell with empty text (a formula `=""` pasted as values), which `COUNTA` counts; xlsxturbo never writes one.
 - **Dates before 1900-03-01**: Written as text such as `1900-01-01`. Excel stores 1900-01-01 to 1900-02-28 as serials 1 to 59, but its serials before 61 include the non-existent 1900-02-29, so `WEEKDAY` and date differences across that day are off by one there. Dates before 1900 are text in Excel too.
 - **1904 date system**: Every workbook uses Excel's default 1900 date system; there is no option for the 1904 system. A serial in a 1904 workbook is 1462 lower for the same date.
-- **Text that Excel would read as something else**: A string such as `=1+1`, `001` or `TRUE` is stored as text and shown as written, but without the quote marker Excel sets when you type a leading apostrophe. Set `quote_prefix=True` in the column's format to write that marker.
+- **Text that Excel would read as something else**: A string such as `=1+1`, `001` or `TRUE` is stored as text and shown as written, but without the quote marker Excel sets when you type a leading apostrophe. Pressing F2 then Enter in Excel can turn these into a formula, the number 1 or a Boolean. Set `quote_prefix=True` in the column's format to keep them as text when edited.
 - **Validation lists**: Limited to 255 total characters (Excel limitation).
 - **Append mode**: Existing workbook mutation is not supported because the Rust writer is write-only. Create a new workbook instead.
 

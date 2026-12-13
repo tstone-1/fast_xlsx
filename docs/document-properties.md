@@ -48,9 +48,10 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx",
 | `created` | The creation time, a timezone-aware `datetime` | `docProps/core.xml` |
 | `custom` | A dict of custom property name to value | `docProps/custom.xml` |
 
-Text values are strings of at most 255 characters; a character outside the Basic
-Multilingual Plane, such as an emoji, counts as two, as Excel counts it. A longer value is
-refused for now, because how Excel shows one is not verified. A value may hold any
+Text values can contain up to 32,768 UTF-16 units. A character outside the Basic
+Multilingual Plane, such as an emoji, counts as two. This is the length tested
+through opening and saving in Excel. Custom property names still have a limit
+of 255 units. A value may hold any
 character except a control character and U+FFFE and U+FFFF, which XML does not allow; a
 tab and a line feed (`'\n'`) are allowed. A string holding a lone surrogate (half of a
 UTF-16 pair, such as `'\ud800'`) cannot be encoded and is refused too. An empty string

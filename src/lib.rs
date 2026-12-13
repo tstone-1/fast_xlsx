@@ -802,6 +802,7 @@ fn csv_to_xlsx(
 ///                Example: {"A1": [("Bold text", {"bold": True}), " normal text"]}
 ///     images: Dict mapping cell refs to image paths or config dicts; a config dict takes the
 ///             image from path or, as bytes, from data (default: None).
+///             fit_to_cell accepts stretch, keep_aspect_ratio or centered.
 ///             Example: {"A1": "logo.png"} or {"A1": {"path": "logo.png", "scale_width": 0.5}}
 ///     checkboxes: Dict mapping cell refs to checkbox state (default: None).
 ///                 Simple form: {"A1": True, "A2": False}
@@ -882,6 +883,9 @@ fn csv_to_xlsx(
 ///                 "over_then_down"), row_breaks and column_breaks (zero-based indexes
 ///                 of the rows or columns that start a new page), header and footer
 ///                 (Excel's &L/&C/&R codes, at most 255 characters),
+///                 first_page_number (1-65535), header_images and footer_images
+///                 (left, center or right mapped to a file path or bytes; use &G
+///                 in the matching section when also specifying text),
 ///                 header_footer_scale_with_doc, header_footer_align_with_margins.
 ///                 scale and fit_to_pages cannot be combined, nor fit_to_pages with
 ///                 page breaks.
@@ -903,7 +907,7 @@ fn csv_to_xlsx(
 ///                 hidden, selected=False or active=False; a hidden sheet cannot be
 ///                 selected or the first tab; first_tab=False on the first sheet needs
 ///                 first_tab=True on another. With frozen panes, top_left_cell is
-///                 refused (use freeze_panes_top_left_cell), and selection and
+///                 refused (use freeze_panes_top_left_cell), and
 ///                 freeze_panes_top_left_cell must be neither above nor left of the
 ///                 freeze cell; freeze_panes_top_left_cell scrolls a frozen axis only
 ///                 (column A when no column is frozen, row 1 when no row is).
@@ -914,7 +918,7 @@ fn csv_to_xlsx(
 ///     properties: Dict of document properties of the workbook, shown in Excel under
 ///                 File > Info (default: None). Keys: title, subject, author, manager,
 ///                 company, category, keywords, comments, status, hyperlink_base (str,
-///                 at most 255 characters, no control characters but tab and line
+///                 at most 32768 UTF-16 units, no control characters but tab and line
 ///                 feed), created (a timezone-aware datetime, stored in UTC to the
 ///                 second; fixes the creation time, so two exports of the same data
 ///                 are byte-identical), custom (dict of name to str, int, float,
@@ -1312,6 +1316,7 @@ fn version() -> &'static str {
 ///     rich_text: Dict mapping cell refs to lists of formatted text segments (default: None).
 ///     images: Dict mapping cell refs to image paths or config dicts; a config dict takes the
 ///             image from path or, as bytes, from data (default: None).
+///             fit_to_cell accepts stretch, keep_aspect_ratio or centered.
 ///     checkboxes: Dict mapping cell refs to checkbox state (bool) or config dict (default: None).
 ///                 Example: {"A1": True} or {"A1": {"checked": True, "format": {"bg_color": "#C6EFCE"}}}
 ///     textboxes: Dict mapping cell refs to floating text shapes (default: None).
@@ -1378,6 +1383,9 @@ fn version() -> &'static str {
 ///                 "over_then_down"), row_breaks and column_breaks (zero-based indexes
 ///                 of the rows or columns that start a new page), header and footer
 ///                 (Excel's &L/&C/&R codes, at most 255 characters),
+///                 first_page_number (1-65535), header_images and footer_images
+///                 (left, center or right mapped to a file path or bytes; use &G
+///                 in the matching section when also specifying text),
 ///                 header_footer_scale_with_doc, header_footer_align_with_margins.
 ///                 scale and fit_to_pages cannot be combined, nor fit_to_pages with
 ///                 page breaks.
@@ -1399,7 +1407,7 @@ fn version() -> &'static str {
 ///                 hidden, selected=False or active=False; a hidden sheet cannot be
 ///                 selected or the first tab; first_tab=False on the first sheet needs
 ///                 first_tab=True on another. With frozen panes, top_left_cell is
-///                 refused (use freeze_panes_top_left_cell), and selection and
+///                 refused (use freeze_panes_top_left_cell), and
 ///                 freeze_panes_top_left_cell must be neither above nor left of the
 ///                 freeze cell; freeze_panes_top_left_cell scrolls a frozen axis only
 ///                 (column A when no column is frozen, row 1 when no row is).
@@ -1409,7 +1417,7 @@ fn version() -> &'static str {
 ///     properties: Dict of document properties of the workbook, shown in Excel under
 ///                 File > Info (default: None). Keys: title, subject, author, manager,
 ///                 company, category, keywords, comments, status, hyperlink_base (str,
-///                 at most 255 characters, no control characters but tab and line
+///                 at most 32768 UTF-16 units, no control characters but tab and line
 ///                 feed), created (a timezone-aware datetime, stored in UTC to the
 ///                 second; fixes the creation time, so two exports of the same data
 ///                 are byte-identical), custom (dict of name to str, int, float,

@@ -3,11 +3,12 @@
 Every accepted key is checked in the written XML, against a control written by
 the same call without ``page_setup``, which must not carry the fragment. The
 print area and the repeated rows and columns are workbook-level defined names,
-so they are read from ``xl/workbook.xml``; everything else is in the sheet.
+so they are read from ``xl/workbook.xml``. Print images also use VML and media parts.
 """
 
 from __future__ import annotations
 
+import base64
 import math
 import re
 import warnings
@@ -22,6 +23,9 @@ import xlsxturbo
 from xlsxturbo import ExportOptions
 from xlsxturbo.types import PageSetupOptions
 
+from tests.helpers import TINY_PNG_B64
+
+PNG = base64.b64decode(TINY_PNG_B64)
 SHEET = "xl/worksheets/sheet1.xml"
 WORKBOOK = "xl/workbook.xml"
 
@@ -42,6 +46,9 @@ ACCEPTED: list[tuple[str, Any, str, str]] = [
     ("orientation", "landscape", SHEET, 'orientation="landscape"'),
     ("orientation", "portrait", SHEET, '<pageSetup orientation="portrait"'),
     *(("paper_size", n, SHEET, f'paperSize="{n}"') for n in range(42, 119) if n not in (48, 49)),
+    ("first_page_number", 1, SHEET, 'useFirstPageNumber="1"'),
+    ("first_page_number", 37, SHEET, 'firstPageNumber="37"'),
+    ("first_page_number", 65535, SHEET, 'firstPageNumber="65535"'),
     ("paper_size", 9, SHEET, 'paperSize="9"'),
     ("paper_size", "letter", SHEET, 'paperSize="1"'),
     ("paper_size", "a3", SHEET, 'paperSize="8"'),
@@ -83,6 +90,8 @@ ACCEPTED: list[tuple[str, Any, str, str]] = [
     # An escaped ampersand, then a real code: '&&' and '&P'.
     ("footer", "&L&&&[Page]", SHEET, "<oddFooter>&amp;L&amp;&amp;&amp;P</oddFooter>"),
     ("header", "&C&&[Pag]&&[page]", SHEET, "<oddHeader>&amp;C&amp;&amp;[Pag]&amp;&amp;[page]</oddHeader>"),
+    ("header_images", {"left": PNG}, SHEET, "<oddHeader>&amp;L&amp;G</oddHeader>"),
+    ("footer_images", {"right": PNG}, SHEET, "<oddFooter>&amp;R&amp;G</oddFooter>"),
     ("header_footer_scale_with_doc", False, SHEET, 'scaleWithDoc="0"'),
     ("header_footer_align_with_margins", False, SHEET, 'alignWithMargins="0"'),
 ]
@@ -104,6 +113,15 @@ class TestEachKey:
         xlsxturbo.df_to_xlsx(_frame(), control)
         assert fragment in _part(with_key, part)
         assert fragment not in _part(control, part)
+
+    def test_page_number_enables_explicit_numbering(self, tmp_path: Path) -> None:
+        """The page number and the flag that enables it are separate attributes."""
+        path = tmp_path / "pages.xlsx"
+        xlsxturbo.dfs_to_xlsx([(_frame(), "Print", {"page_setup": {"first_page_number": 37}})],
+                              path, constant_memory=True)
+        xml = _part(path, SHEET)
+        assert 'firstPageNumber="37"' in xml
+        assert 'useFirstPageNumber="1"' in xml
 
     def test_every_key_is_covered(self) -> None:
         """ACCEPTED names every key of PageSetupOptions."""
@@ -181,6 +199,9 @@ REFUSED: list[tuple[Any, type[Exception], str]] = [
     ({"zoom": 100}, xlsxturbo.ConfigurationError, r"unknown option 'zoom'\. Valid: orientation, paper_size"),
     ({"orientation": "sideways"}, xlsxturbo.ConfigurationError, r"'orientation' must be 'portrait' or 'landscape'"),
     ({"orientation": 1}, xlsxturbo.ConfigurationTypeError, r"'orientation' must be a string, got int"),
+    ({"first_page_number": True}, xlsxturbo.ConfigurationTypeError, r"'first_page_number' must be an integer"),
+    ({"first_page_number": 0}, xlsxturbo.ConfigurationError, r"'first_page_number' must be between 1 and 65535"),
+    ({"first_page_number": 65536}, xlsxturbo.ConfigurationError, r"'first_page_number' must be between 1 and 65535"),
     ({"paper_size": 119}, xlsxturbo.ConfigurationError, r"'paper_size' must be between 0 and 118, got 119"),
     ({"paper_size": -1}, xlsxturbo.ConfigurationError, r"'paper_size' must be between 0 and 118"),
     ({"paper_size": 48}, xlsxturbo.ConfigurationError, r"'paper_size' 48 is reserved"),
@@ -353,6 +374,14 @@ REFUSED: list[tuple[Any, type[Exception], str]] = [
     ),
     ({"header": "&L&G"}, xlsxturbo.ConfigurationError, r"'header' contains a picture code"),
     ({"footer": "&C&[Picture]"}, xlsxturbo.ConfigurationError, r"'footer' contains a picture code"),
+    ({"header_images": []}, xlsxturbo.ConfigurationTypeError, "header_images.*mapping"),
+    ({"footer_images": {"top": PNG}}, xlsxturbo.ConfigurationError, "footer_images.*top"),
+    ({"header_images": {"center": 4}}, xlsxturbo.ConfigurationTypeError, "header_images.*center.*bytes"),
+    ({"header": "&L&&L&G", "header_images": {"left": PNG}}, xlsxturbo.ConfigurationError, "escaped section"),
+    ({"header": "&G", "header_images": {"center": PNG}}, xlsxturbo.ConfigurationError, "picture code without"),
+    ({"footer": "&L&G&G", "footer_images": {"left": PNG}}, xlsxturbo.ConfigurationError, "two picture codes"),
+    ({"header": "&L&&G", "header_images": {"left": PNG}}, xlsxturbo.ConfigurationError, "needs a picture code"),
+    ({"footer": "&R&G", "footer_images": {"left": PNG}}, xlsxturbo.ConfigurationError, "left"),
     ({"header": 5}, xlsxturbo.ConfigurationTypeError, r"'header' must be a string, got int"),
     ({"footer": 5.0}, xlsxturbo.ConfigurationTypeError, r"'footer' must be a string, got float"),
     ({"header": "x" * 248 + "&&[Page]"}, xlsxturbo.ConfigurationError, r"'header' is 256 characters long"),
@@ -641,3 +670,45 @@ class TestExportOptions:
         xlsxturbo.dfs_to_xlsx([(_frame(), "Sheet1", bundle.as_sheet_options())], b)
         assert 'orientation="landscape"' in _part(a, SHEET)
         assert 'orientation="landscape"' in _part(b, SHEET)
+
+
+class TestPrintImages:
+    """Check all six print slots, their image relationships and the embedded bytes."""
+
+    @pytest.mark.parametrize("stream", [False, True])
+    def test_positions(self, tmp_path: Path, stream: bool) -> None:
+        """Escaped picture markers stay literal and shared image data is reused."""
+        from tests.test_media_options import _png
+
+        logo = tmp_path / "logo.png"
+        logo.write_bytes(_png(8, 3))
+        path = tmp_path / "print.xlsx"
+        setup: PageSetupOptions = {
+            "header": "&L&&G&G&C&[Picture]&R&G",
+            "header_images": MappingProxyType({"right": PNG, "left": str(logo), "center": PNG}),
+            "footer_images": {"left": PNG, "center": str(logo), "right": PNG},
+        }
+        xlsxturbo.dfs_to_xlsx([(_frame(), "Print", {"page_setup": setup}), (_frame(), "Plain")],
+                              path, constant_memory=stream)
+        xml = _part(path, SHEET)
+        assert "<oddHeader>&amp;L&amp;&amp;G&amp;G&amp;C&amp;G&amp;R&amp;G</oddHeader>" in xml
+        assert "<oddFooter>&amp;L&amp;G&amp;C&amp;G&amp;R&amp;G</oddFooter>" in xml
+        assert '<legacyDrawingHF r:id="rId1"/>' in xml
+        assert "legacyDrawingHF" not in _part(path, "xl/worksheets/sheet2.xml")
+        assert 'Target="../drawings/vmlDrawing1.vml"' in _part(path, "xl/worksheets/_rels/sheet1.xml.rels")
+        vml = _part(path, "xl/drawings/vmlDrawing1.vml")
+        rels = _part(path, "xl/drawings/_rels/vmlDrawing1.vml.rels")
+        targets = dict(re.findall(r'Id="(rId\d+)" [^>]*Target="\.\./(media/[^"]+)"', rels))
+        slots = re.findall(r'<v:shape id="([LCR][HF])" [^>]*><v:imagedata o:relid="(rId\d+)"', vml)
+        assert sorted(slot for slot, _ in slots) == ["CF", "CH", "LF", "LH", "RF", "RH"]
+        with zipfile.ZipFile(path) as book:
+            for slot, rel in slots:
+                assert book.read("xl/" + targets[rel]) == (logo.read_bytes() if slot in ("LH", "CF") else PNG)
+
+    @pytest.mark.parametrize("bad", [b"invalid image", "missing-image.png"])
+    def test_bad_image(self, tmp_path: Path, bad: bytes | str) -> None:
+        """Image loading failures name the option and section, leaving no file."""
+        path = tmp_path / "broken.xlsx"
+        with pytest.raises(xlsxturbo.ConfigurationError, match=r"footer_images.*right"):
+            xlsxturbo.df_to_xlsx(_frame(), path, page_setup={"footer_images": {"right": bad}})
+        assert not path.exists()

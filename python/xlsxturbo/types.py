@@ -474,7 +474,7 @@ class _ImageOptionalKeys(TypedDict, total=False):
     width: int  # Displayed width in pixels, at least 1 (not with scale_width)
     height: int  # Displayed height in pixels, at least 1 (not with scale_height)
     keep_aspect_ratio: bool  # With width and height: fit inside that box, keeping the proportions
-    fit_to_cell: Literal["stretch", "keep_aspect_ratio"]  # Scale the image to its cell
+    fit_to_cell: Literal["stretch", "keep_aspect_ratio", "centered"]  # Scale the image to its cell
     url: str  # Hyperlink opened by clicking the image
     tip: str  # Screen tip of the image's hyperlink (needs url)
     decorative: bool  # Mark the image as decorative for screen readers
@@ -1098,6 +1098,7 @@ class PageSetupOptions(TypedDict, total=False):
     """
 
     orientation: PageOrientation  # Default 'portrait'
+    first_page_number: int  # 1-65535, omit for automatic numbering
     paper_size: int | PaperName  # Excel's paper index 0-47 or 50-118, 0 is the printer default; or a name
     margins: PageMargins  # Inches
     print_area: str  # Cell, range or whole columns, e.g. 'B2', 'A1:D20' or 'A:D'
@@ -1117,6 +1118,8 @@ class PageSetupOptions(TypedDict, total=False):
     column_breaks: Sequence[int]  # Zero-based columns that start a new page, each 1 or more
     header: str  # Excel header codes, e.g. '&CPage &P of &N'; at most 255 characters
     footer: str  # As header
+    header_images: Mapping[Literal["left", "center", "right"], str | bytes]  # Image paths or bytes
+    footer_images: Mapping[Literal["left", "center", "right"], str | bytes]
     header_footer_scale_with_doc: bool  # Scale header and footer with the sheet, default True
     header_footer_align_with_margins: bool  # Align header and footer with the margins, default True
 
@@ -1137,7 +1140,7 @@ class SheetViewOptions(TypedDict, total=False):
     on the first sheet needs ``first_tab=True`` on another.
 
     With frozen panes, ``top_left_cell`` is refused (``freeze_panes_top_left_cell``
-    is the scroll position there), and ``selection`` and
+    is the scroll position there), and
     ``freeze_panes_top_left_cell`` must be neither above nor left of the freeze
     cell. ``freeze_panes_top_left_cell`` scrolls a frozen axis only: column A
     when no column is frozen, row 1 when no row is. ``view='page_layout'``
@@ -1250,7 +1253,7 @@ class ProtectionOptions(TypedDict, total=False):
 class DocumentProperties(TypedDict, total=False):
     """The document properties of the workbook, shown in Excel under File > Info.
 
-    All keys are optional. Text values hold at most 255 characters and no control
+    All keys are optional. Text values hold at most 32768 UTF-16 units and no control
     characters except a tab and a line feed, no U+FFFE or U+FFFF and no lone
     surrogate. Datetimes must carry a time zone: they are stored in UTC, to the
     second (microseconds are dropped), within the years 1900 to 9999; ``pd.NaT``
@@ -1269,8 +1272,7 @@ class DocumentProperties(TypedDict, total=False):
     status: str  # Such as 'Draft' or 'Final'
     hyperlink_base: str  # Base address for relative hyperlinks
     created: datetime  # Timezone-aware; fixes the creation and modification time
-    # Name -> value; int within -2147483648 to 2147483647; float written with at most 22
-    # characters; str not empty; datetime timezone-aware
+    # Name -> value; int within -2147483648 to 2147483647; finite float; str not empty; datetime timezone-aware
     custom: Mapping[str, str | int | float | bool | datetime]
 
 

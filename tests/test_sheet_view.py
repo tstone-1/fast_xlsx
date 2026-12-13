@@ -485,27 +485,6 @@ class TestFreezePanes:
                 {"freeze_panes": (0, 2), "sheet_view": {"top_left_cell": "A1"}},
                 "'top_left_cell' 'A1' is set and freeze_panes freezes panes on this sheet",
             ),
-            # A selection reaching into a frozen pane.
-            (
-                {"freeze_panes": True, "sheet_view": {"selection": "A1"}},
-                "sheet 'Sheet1': sheet_view: 'selection' 'A1' reaches into the frozen panes, and the writer "
-                "puts the selection into the scrolling pane only, which starts at 'A2', the freeze_panes "
-                "cell: the selection must be neither above nor left of it",
-            ),
-            (
-                {"freeze_panes": (2, 1), "sheet_view": {"selection": "B2:D5"}},
-                "'selection' 'B2:D5' reaches into the frozen panes, and the writer puts the selection into "
-                "the scrolling pane only, which starts at 'B3'",
-            ),
-            (
-                {"freeze_panes": (2, 1), "sheet_view": {"selection": "A3:C5"}},
-                "'selection' 'A3:C5' reaches into the frozen panes",
-            ),
-            (
-                {"freeze_panes": (0, 2), "sheet_view": {"selection": "B1:D1"}},
-                "'selection' 'B1:D1' reaches into the frozen panes, and the writer puts the selection into "
-                "the scrolling pane only, which starts at 'C1'",
-            ),
         ],
     )
     def test_refused(self, kwargs: dict[str, Any], message: str, tmp_path: Path) -> None:
@@ -547,6 +526,25 @@ class TestFreezePanes:
         path = tmp_path / "ok.xlsx"
         xlsxturbo.df_to_xlsx(_frame(), path, **kwargs)
         assert path.exists()
+
+    @pytest.mark.parametrize(("freeze", "selection", "pane"), [
+        ((1, 0), "A1", "bottomLeft"),
+        ((2, 1), "B2:D5", "bottomRight"),
+        ((2, 1), "A3:C5", "bottomRight"),
+        ((0, 2), "B1:D1", "topRight"),
+        ((2, 1), "A1:A2", "bottomRight"),
+        ((2, 1), "A1:C8", "bottomRight"),
+    ])
+    def test_selection_can_reach_frozen_cells(
+        self, tmp_path: Path, freeze: tuple[int, int], selection: str, pane: str
+    ) -> None:
+        """Excel honors the entire selection even when it crosses a frozen boundary."""
+        path = tmp_path / "selected.xlsx"
+        xlsxturbo.df_to_xlsx(_frame(), path, freeze_panes=freeze, sheet_view={"selection": selection})
+        xml = _part(path, SHEET)
+        assert f'activePane="{pane}" state="frozen"' in xml
+        active = selection.split(":")[0]
+        assert f'<selection pane="{pane}" activeCell="{active}" sqref="{selection}"/>' in xml
 
     def test_page_layout_without_freeze_writes_no_pane(self, tmp_path: Path) -> None:
         """Control for the refusal: the view alone is written, with no pane."""

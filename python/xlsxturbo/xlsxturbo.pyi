@@ -366,6 +366,7 @@ def df_to_xlsx(
         rich_text: Dict mapping cell refs to list of (text, format) tuples or plain strings.
             Example: {'A1': [('Bold', {'bold': True}), ' normal text']}
         images: Dict mapping cell refs to image path, ImageOptions or ImageDataOptions.
+            fit_to_cell accepts stretch, keep_aspect_ratio or centered.
             Example: {'B5': 'logo.png'} or {'B5': {'path': 'logo.png', 'scale_width': 0.5}}
         checkboxes: Dict mapping cell refs to interactive checkboxes.
             Simple form: {'A1': True, 'A2': False}
@@ -441,7 +442,9 @@ def df_to_xlsx(
             center_vertically, page_order ('down_then_over', 'over_then_down'),
             row_breaks and column_breaks (zero-based indexes of the rows or columns
             that start a new page), header and footer (Excel's &L/&C/&R codes, at
-            most 255 characters), header_footer_scale_with_doc,
+            most 255 characters), first_page_number (1-65535), header_images and footer_images
+            (left, center or right mapped to a file path or bytes; use &G in the matching
+            section when also specifying text), header_footer_scale_with_doc,
             header_footer_align_with_margins. scale and fit_to_pages cannot be
             combined, nor fit_to_pages with page breaks.
             Example: {'orientation': 'landscape', 'fit_to_pages': (1, 0), 'repeat_rows': 0}
@@ -462,7 +465,7 @@ def df_to_xlsx(
             selected=False or active=False; a hidden sheet cannot be selected or the
             first tab; first_tab=False on the first sheet needs first_tab=True on
             another. With frozen panes, top_left_cell is refused (use
-            freeze_panes_top_left_cell), and selection and freeze_panes_top_left_cell
+            freeze_panes_top_left_cell), and freeze_panes_top_left_cell
             must be neither above nor left of the freeze cell;
             freeze_panes_top_left_cell scrolls a frozen axis only (column A when no
             column is frozen, row 1 when no row is). 'page_layout' cannot be
@@ -474,7 +477,7 @@ def df_to_xlsx(
         properties: Dict of document properties of the workbook, shown in Excel under
             File > Info; every key is optional. Keys: title, subject, author,
             manager, company, category, keywords, comments, status, hyperlink_base
-            (str, at most 255 characters, no control characters but tab and line
+            (str, at most 32768 UTF-16 units, no control characters but tab and line
             feed), created (a timezone-aware datetime, stored in UTC to the second;
             fixes the creation time, so two exports of the same data are
             byte-identical), custom (dict of name to str, int, float, bool or
@@ -663,6 +666,7 @@ def dfs_to_xlsx(
             instead of a misleading generic type error.
         rich_text: Dict mapping cell refs to list of (text, format) tuples or plain strings.
         images: Dict mapping cell refs to image path, ImageOptions or ImageDataOptions.
+            fit_to_cell accepts stretch, keep_aspect_ratio or centered.
         checkboxes: Dict mapping cell refs to interactive checkboxes.
             Simple form: {'A1': True}
             Dict form: {'A1': {'checked': True, 'format': {'bg_color': '#C6EFCE'}}}
@@ -729,7 +733,9 @@ def dfs_to_xlsx(
             center_vertically, page_order ('down_then_over', 'over_then_down'),
             row_breaks and column_breaks (zero-based indexes of the rows or columns
             that start a new page), header and footer (Excel's &L/&C/&R codes, at
-            most 255 characters), header_footer_scale_with_doc,
+            most 255 characters), first_page_number (1-65535), header_images and footer_images
+            (left, center or right mapped to a file path or bytes; use &G in the matching
+            section when also specifying text), header_footer_scale_with_doc,
             header_footer_align_with_margins. scale and fit_to_pages cannot be
             combined, nor fit_to_pages with page breaks.
             Example: {'orientation': 'landscape', 'fit_to_pages': (1, 0), 'repeat_rows': 0}
@@ -750,7 +756,7 @@ def dfs_to_xlsx(
             selected=False or active=False; a hidden sheet cannot be selected or the
             first tab; first_tab=False on the first sheet needs first_tab=True on
             another. With frozen panes, top_left_cell is refused (use
-            freeze_panes_top_left_cell), and selection and freeze_panes_top_left_cell
+            freeze_panes_top_left_cell), and freeze_panes_top_left_cell
             must be neither above nor left of the freeze cell;
             freeze_panes_top_left_cell scrolls a frozen axis only (column A when no
             column is frozen, row 1 when no row is). 'page_layout' cannot be
@@ -761,7 +767,7 @@ def dfs_to_xlsx(
         properties: Dict of document properties of the workbook, shown in Excel under
             File > Info; every key is optional. Keys: title, subject, author,
             manager, company, category, keywords, comments, status, hyperlink_base
-            (str, at most 255 characters, no control characters but tab and line
+            (str, at most 32768 UTF-16 units, no control characters but tab and line
             feed), created (a timezone-aware datetime, stored in UTC to the second;
             fixes the creation time, so two exports of the same data are
             byte-identical), custom (dict of name to str, int, float, bool or

@@ -229,20 +229,15 @@ class TestTotalRow:
         xlsxturbo.df_to_xlsx(df, path, table_style="Medium2", table_options=options)
         assert f"<f>SUBTOTAL(109,{reference})</f>" in _cell(path, "A4")
 
-    def test_an_at_sign_in_the_header_needs_a_formula(self, tmp_path: Path) -> None:
-        """The writer does not escape '@'; a formula written with "'@" is taken."""
-        df = pd.DataFrame({"a@b": [1, 2]})
-        refused: TableOptions = {"total_row": True, "columns": {"a@b": {"total_function": "sum"}}}
-        with pytest.raises(xlsxturbo.ConfigurationError) as caught:
-            xlsxturbo.df_to_xlsx(df, tmp_path / "r.xlsx", table_style="Medium2", table_options=refused)
-        assert str(caught.value) == (
-            "table_options['columns']: column 'a@b' has '@' in its header, which the total-row formula would "
-            "not escape. Give a formula instead, writing '@ for the '@', as in '=SUBTOTAL(109,[a'@b])'"
-        )
-        taken: TableOptions = {"total_row": True, "columns": {"a@b": {"total_function": "=SUBTOTAL(109,[a'@b])"}}}
-        path = tmp_path / "t.xlsx"
-        xlsxturbo.df_to_xlsx(df, path, table_style="Medium2", table_options=taken)
-        assert "<f>SUBTOTAL(109,[a'@b])</f>" in _cell(path, "A4")
+    @pytest.mark.parametrize("column", ["cost@site", "@When", "@", "a@@b", "test@"])
+    def test_named_total_on_at_header(self, column: str, tmp_path: Path) -> None:
+        """Excel resolves a named function against its table column, even beside When."""
+        df = pd.DataFrame({"When": [1, 2], column: [35, 7]})
+        options: TableOptions = {"total_row": True, "columns": {column: {"total_function": "sum"}}}
+        path = tmp_path / "total.xlsx"
+        xlsxturbo.df_to_xlsx(df, path, table_style="Medium2", table_options=options)
+        assert f'name="{column}" totalsRowFunction="sum"' in _part(path, TABLE)
+        assert f"<f>SUBTOTAL(109,[{column}])</f>" in _cell(path, "B4")
 
     def test_header_format_and_totals_share_the_columns(self, tmp_path: Path) -> None:
         """Header format and totals share the columns."""

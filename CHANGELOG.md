@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sheet_view` now accepts selections inside or across frozen panes.
+- `images` accepts `fit_to_cell="centered"` to centre an image without changing its proportions.
+- `page_setup` accepts `first_page_number` and images in the left, centre and right sections
+  of printed headers and footers via `header_images` and `footer_images`.
+- Document property text values now accept up to 32,768 UTF-16 units, up from
+  255. Custom property names still have a limit of 255 units.
+- Named table totals now accept column headers containing `@`. Custom formulas
+  still need the apostrophe escape for a literal `@`.
 - `array_formulas` writes fixed arrays and dynamic spill formulas in DataFrame
   exports. Overlapping output ranges raise `ConfigurationError`.
 - `ignore_errors` suppresses specific Excel warning indicators on cells or ranges

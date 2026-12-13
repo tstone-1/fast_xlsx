@@ -131,13 +131,11 @@ xlsxturbo.df_to_xlsx(df, "bad.xlsx", freeze_panes=True,
 
 `top_left_cell` is the first cell of the whole window instead, for a sheet without frozen
 panes; beside panes that are really frozen it is refused, and `freeze_panes_top_left_cell`
-is the key to use. A `selection` beside frozen panes must lie in the scrolling area too,
-since the writer puts the selection into the scrolling pane only: the selected cells may be
-neither above the first unfrozen row nor left of the first unfrozen column.
+is the key to use. A `selection` can include frozen cells or cross a pane boundary.
 
 ```python
-xlsxturbo.df_to_xlsx(df, "bad.xlsx", freeze_panes=True, sheet_view={'selection': 'A1'})
-# ConfigurationError: sheet 'Sheet1': sheet_view: 'selection' 'A1' reaches into the frozen panes
+xlsxturbo.df_to_xlsx(df, "selected.xlsx", freeze_panes=(2, 1),
+    sheet_view={'selection': 'B2:D5'})
 ```
 
 Excel shows no frozen panes in page layout view, so `view: 'page_layout'` on a sheet whose

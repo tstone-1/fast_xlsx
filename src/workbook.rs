@@ -363,11 +363,8 @@ pub(crate) fn reject_print_name_collisions(
 /// word otherwise; a scroll position inside the frozen area names a cell the
 /// scrolling pane cannot show.
 ///
-/// Three more combinations are refused because how Excel shows them is
-/// unproven, and a refusal can be lifted later while an acceptance cannot be
-/// withdrawn: `top_left_cell` beside frozen panes, a scroll position along an
-/// axis that is not frozen, and a `selection` that reaches into a frozen pane
-/// (`write_panes` writes the selection into the scrolling pane only).
+/// Excel ignores the scrolling offset on an unsplit axis. The window origin
+/// shifts the frozen region itself.
 pub(crate) fn reject_sheet_view_freeze_conflicts(
     view: &SheetView,
     freeze: Option<(u32, u16)>,
@@ -399,8 +396,8 @@ pub(crate) fn reject_sheet_view_freeze_conflicts(
             ));
         }
         // Only a frozen axis is scrolled: with no column frozen the scrolling
-        // area starts in column A, with no row frozen in row 1. How Excel shows
-        // a pane scrolled along an axis that is not split is unproven.
+        // area starts in column A, with no row frozen in row 1. An offset on
+        // the other axis is ignored by Excel.
         if freeze_col == 0 && col != 0 {
             return Err(format!(
                 "sheet_view: 'freeze_panes_top_left_cell' '{}' scrolls the columns, but \
@@ -420,10 +417,9 @@ pub(crate) fn reject_sheet_view_freeze_conflicts(
             ));
         }
     }
-    if let Some((freeze_row, freeze_col)) = frozen {
-        let freeze_cell = rust_xlsxwriter::utility::row_col_to_cell(freeze_row, freeze_col);
-        // How Excel shows a window scroll position beside frozen panes is
-        // unproven; the pane has a scroll position of its own.
+    if frozen.is_some() {
+        // The window origin shifts the frozen panes, leaving the scrolling
+        // pane at its own position. This can put the panes out of order.
         if let Some((row, col)) = view.top_left_cell {
             return Err(format!(
                 "sheet_view: 'top_left_cell' '{}' is set and freeze_panes freezes panes on this \
@@ -431,21 +427,6 @@ pub(crate) fn reject_sheet_view_freeze_conflicts(
                  'freeze_panes_top_left_cell' instead",
                 rust_xlsxwriter::utility::row_col_to_cell(row, col)
             ));
-        }
-        // The writer puts the selection into the scrolling pane only, so a
-        // selection that reaches into a frozen pane names cells that pane
-        // cannot show.
-        if let Some((first_row, first_col, last_row, last_col)) = view.selection {
-            if first_row < freeze_row || first_col < freeze_col {
-                let selection =
-                    rust_xlsxwriter::utility::cell_range(first_row, first_col, last_row, last_col);
-                return Err(format!(
-                    "sheet_view: 'selection' '{}' reaches into the frozen panes, and the writer \
-                     puts the selection into the scrolling pane only, which starts at '{}', the \
-                     freeze_panes cell: the selection must be neither above nor left of it",
-                    selection, freeze_cell
-                ));
-            }
         }
     }
     Ok(())

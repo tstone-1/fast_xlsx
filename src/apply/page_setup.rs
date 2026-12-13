@@ -1,7 +1,7 @@
 //! The `page_setup` option: how a sheet prints.
 
-use crate::types::PageSetup;
-use rust_xlsxwriter::Worksheet;
+use crate::types::{PageSetup, PrintImage, PRINT_SECTIONS};
+use rust_xlsxwriter::{HeaderImagePosition, Image, Worksheet};
 
 /// Apply a validated `page_setup` to a worksheet.
 ///
@@ -23,6 +23,9 @@ pub(crate) fn apply_page_setup(worksheet: &mut Worksheet, setup: &PageSetup) -> 
             worksheet.set_portrait();
         }
         None => {}
+    }
+    if let Some(number) = setup.first_page_number {
+        worksheet.set_print_first_page_number(number);
     }
     if let Some(paper) = setup.paper_size {
         worksheet.set_paper_size(paper);
@@ -86,11 +89,32 @@ pub(crate) fn apply_page_setup(worksheet: &mut Worksheet, setup: &PageSetup) -> 
             .set_vertical_page_breaks(breaks)
             .map_err(|e| format!("page_setup: 'column_breaks': {}", e))?;
     }
-    if let Some(header) = &setup.header {
-        worksheet.set_header(header);
-    }
-    if let Some(footer) = &setup.footer {
-        worksheet.set_footer(footer);
+    for (key, part) in [("header", &setup.header), ("footer", &setup.footer)] {
+        let Some(part) = part else { continue };
+        let header = key == "header";
+        if header {
+            worksheet.set_header(&part.text);
+        } else {
+            worksheet.set_footer(&part.text);
+        }
+        use HeaderImagePosition::{Center, Left, Right};
+        for (i, position) in [Left, Center, Right].into_iter().enumerate() {
+            let Some(source) = &part.images[i] else {
+                continue;
+            };
+            let context = |e| format!("page_setup['{key}_images']['{}']: {e}", PRINT_SECTIONS[i]);
+            let image = match source {
+                PrintImage::Path(path) => Image::new(path),
+                PrintImage::Data(bytes) => Image::new_from_buffer(bytes),
+            }
+            .map_err(context)?;
+            if header {
+                worksheet.set_header_image(&image, position)
+            } else {
+                worksheet.set_footer_image(&image, position)
+            }
+            .map_err(context)?;
+        }
     }
     if let Some(enable) = setup.header_footer_scale_with_doc {
         worksheet.set_header_footer_scale_with_doc(enable);

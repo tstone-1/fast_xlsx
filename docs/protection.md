@@ -74,10 +74,9 @@ names of XlsxWriter's `protect()`. `select_unlocked_cells=False` needs
 `select_locked_cells=False` as well, since Excel cannot let users select locked cells but
 not unlocked ones.
 
-The password must be printable ASCII (letters, digits, spaces and punctuation). For any
-other character the hash the writer stores is not proven to match the one Excel computes
-from the password typed, and a mismatch would lock the sheet against its own password, so
-such a password is refused. An empty password is refused too; leave the key out to protect
+Use printable ASCII for passwords (letters, digits, spaces and punctuation).
+The writer hashes UTF-8 bytes. Excel failed to unprotect a test sheet with
+the same non-ASCII password used to protect it. An empty password is refused too; leave the key out to protect
 without a password.
 
 An error message never quotes the password, any character of it or its length, and the

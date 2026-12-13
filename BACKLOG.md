@@ -5,53 +5,28 @@ feature gaps and milestones; this file holds the follow-ups behind them. The ups
 numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 `dev-docs/upstream-rust-xlsxwriter.md`.
 
-## Follow-ups after rust_xlsxwriter 0.106.0
+## Upstream reports to review
 
-- [ ] #234: offer the centred fit-to-cell image mode.
-- [ ] #236: add `first_page_number` to `page_setup`.
+- [ ] Non-ASCII sheet password fails to unprotect in Excel with the original password.
+- [ ] Excel ignores the custom maximum on a secondary bar chart value axis.
 
-## Needs a look in Excel before it can be decided
+## Features not exposed yet
 
-Opening without a repair prompt is checked for every option. What Excel displays is not. Each
-point below is refused or capped today, and a person has to look at a sample before the
-refusal is lifted or an upstream issue is filed.
-
-- [ ] `sheet_view`: `top_left_cell` beside frozen panes; `freeze_panes_top_left_cell` scrolling
-  an axis that is not frozen; a `selection` inside the frozen area.
-- [ ] `sheet_view`: that the active sheet, the hidden sheets and the first tab show as written.
-- [ ] `protection`: whether Excel unprotects a sheet whose password has non-ASCII characters
-  (the crate hashes UTF-8 bytes). If yes, lift the printable-ASCII rule; if no, file it.
-- [ ] `properties`: whether Excel decodes `_X0041_` with a capital X in `hyperlink_base`;
-  whether property texts over 255 UTF-16 units are kept (the limit is a choice, not a
-  measurement).
-- [ ] `table_options`: whether a named total on a header that contains `@` computes
-  (`SUBTOTAL(109,[cost@site])` opens). If it does not, file it; if it does, lift the refusal.
-- [ ] `table_options`: that totals on date and currency columns read as dates and currency.
-- [ ] Formats: how `indent` of 250 renders. Charts: a secondary axis on a bar chart (refused).
-- [ ] Text such as `=1+1`, `001` or `TRUE` is written without Excel's quote marker
-  (`tests/excel_native/text_lookalikes.xlsx` has it). Unmeasured: whether F2 + Enter in
-  Excel turns such a cell into a formula, number or Boolean. Writing `Range.Formula` back
-  through COM cannot tell, because it converts Excel's own marked cells as well; it needs a
-  person or real keystrokes. If it converts, decide whether strings starting with `=`
-  should get the marker by default (a change of output, so 2.0) or the docs keep pointing
-  at `quote_prefix=True`.
-- [ ] Dates from 1900-01-01 to 1900-02-28 are written as text, while Excel stores them as
-  serials 1-59 (`tests/excel_native/dates_1900.xlsx`). Writing serials would show them as
-  dates but with Excel's wrong weekdays and differences across 1900-02-29. Changing it
-  changes 1.x output, so it is a 2.0 question, if at all.
 - [ ] `formula_columns` cache `<v>0</v>` for every formula, so pandas and openpyxl with
   `data_only=True` read 0, even for text, Boolean and error results. The crate can write a
   result (`Formula::set_result`); an option for it would only help if the caller knows the
   results, so it waits for a request.
-
-## Features not exposed yet
-
-- [ ] Header and footer images in `page_setup` (`&G` is refused until then).
 - [ ] Not possible today: workbook structure protection (the crate writes no
   `<workbookProtection>`).
 
 ## Decisions for 2.0, since they narrow released behaviour
 
+- [ ] Decide whether to set `quote_prefix=True` by default for strings starting with
+  `=`. Excel can turn them into formulas on F2 + Enter. The 1.x default stays unchanged.
+- [ ] Dates from 1900-01-01 to 1900-02-28 are written as text, while Excel stores them as
+  serials 1-59 (`tests/excel_native/dates_1900.xlsx`). Writing serials would show them as
+  dates but with Excel's wrong weekdays and differences across 1900-02-29. Changing it
+  changes 1.x output, so it is a 2.0 question, if at all.
 - [ ] Image `scale_width` / `scale_height` and the pixel offsets and sizes of images, textboxes
   and charts have no upper bound in keys that 1.14.2 already had. A huge scale is very slow and
   an object can be anchored past the last column. The new keys are capped at

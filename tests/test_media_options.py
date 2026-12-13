@@ -232,6 +232,23 @@ class TestImageOptions:
         assert _extent_px(_image(tmp_path, fit_to_cell="stretch")) == (64, 20)
         assert _extent_px(_image(tmp_path, fit_to_cell="keep_aspect_ratio")) == (20, 20)
 
+    def test_centered_image_offsets(self, tmp_path: Path) -> None:
+        """A square is centred horizontally, a wide picture vertically."""
+        square = _image(tmp_path, fit_to_cell="centered")
+        assert _extent_px(square) == (20, 20)
+        assert f"<xdr:colOff>{22 * EMU_PER_PX}</xdr:colOff>" in square.split("</xdr:from>")[0]
+        wide = _image(tmp_path, data=_png(8, 1), fit_to_cell="centered")
+        assert _extent_px(wide) == (64, 8)
+        assert f"<xdr:rowOff>{6 * EMU_PER_PX}</xdr:rowOff>" in wide.split("</xdr:from>")[0]
+
+    def test_centered_image_hidden_row(self, tmp_path: Path) -> None:
+        """A zero-height anchor must not shift the image millions of rows down."""
+        image = {"data": PNG, "fit_to_cell": "centered"}
+        out = _write(tmp_path / "hidden.xlsx", row_heights={1: 0}, images={"C2": image})
+        rows = re.findall(r"<xdr:row>([0-9]+)</xdr:row>", _part(out, DRAWING))
+        assert len(rows) == 2
+        assert all(1 <= int(row) <= 2 for row in rows)
+
     def test_fit_to_cell_sees_the_column_width(self, tmp_path: Path) -> None:
         """The fit uses the width column_widths gave the column (30 characters, 215 pixels)."""
         image = {"data": PNG, "fit_to_cell": "stretch"}

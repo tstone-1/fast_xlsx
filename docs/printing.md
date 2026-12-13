@@ -45,11 +45,14 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx", sheet_name="Data",
 | `draft` | `True` prints in draft quality |
 | `center_horizontally` | `True` centres the data between the left and right margins |
 | `center_vertically` | `True` centres the data between the top and bottom margins |
+| `first_page_number` | First printed page number (1 to 65535). Omit for automatic numbering. Use `&P` in the header or footer to display it. |
 | `page_order` | `'down_then_over'` (Excel's default) or `'over_then_down'` |
 | `row_breaks` | Zero-based rows that start a new page |
 | `column_breaks` | Zero-based columns that start a new page |
 | `header` | The page header, in Excel's header codes (below) |
 | `footer` | The page footer, in the same codes |
+| `header_images` | Map `left`, `center` or `right` to an image path (string) or image bytes |
+| `footer_images` | Images for the footer, with the same positions and sources |
 | `header_footer_scale_with_doc` | `False` keeps the header and footer at their size when the sheet is scaled |
 | `header_footer_align_with_margins` | `False` stops aligning the header and footer with the page margins |
 
@@ -84,6 +87,7 @@ the sheet prints:
 
 | Code | Prints |
 |---|---|
+| `&G` or `&[Picture]` | The image for this section |
 | `&P` or `&[Page]` | The page number |
 | `&N` or `&[Pages]` | The number of pages |
 | `&D` or `&[Date]` | The date |
@@ -96,8 +100,17 @@ the sheet prints:
 | `&&` | A literal `&` |
 
 Excel allows 255 characters, counted with the long codes in their short form, so
-`&[Page]` counts as two. A longer text is refused. Pictures in a header or footer (`&G`)
-are not supported, and a text that contains the code is refused.
+`&[Page]` counts as two. A longer text is refused.
+
+For an image without text, `page_setup={"header_images": {"left": "logo.png"}}`
+adds the picture code automatically. To combine images and text, give each image
+one matching code in an explicit section. For example, use
+`{"header": "&L&G&CQuarterly report&R&P", "header_images": {"left": "logo.png"}}`
+to print a logo on the left, a centred title and the page number on the right.
+The same rule applies to the footer. Supply images at their intended print size.
+An image needs exactly one picture code in its section. Avoid escaped section
+codes (`&&L`, `&&C` and `&&R`) in a header or footer with images. Excel can
+misread them, so xlsxturbo rejects that combination.
 
 Use `'&&[Page]'` to print the literal text "&[Page]" or `'&&&[Page]'` to print
 an ampersand followed by the page number. Escaped codes count at their full length.

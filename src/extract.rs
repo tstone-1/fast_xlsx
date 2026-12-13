@@ -8,10 +8,10 @@ use crate::types::{
     mapping_as_dict, pydict_to_hashmap, pytype_name,
     reject_unknown_keys as types_reject_unknown_keys, sequence_as_list, CellWrite, ChartConfig,
     CheckboxConfig, Comment, ConditionalFormatConfigs, CustomPropertyValue, DocumentProperties,
-    FreezePanes, Hyperlink, ImageConfig, MergedRange, OutlineGroup, PageSetup, PageView,
-    PivotTableConfig, RichTextSegment, SheetConfig, SheetProtection, SheetView, SheetVisibility,
-    SparklineConfig, TableColumnTotal, TableOptions, TextboxConfig, TotalFunction,
-    UnprotectedRange, UtcSecond, ValidationConfig,
+    FreezePanes, HeaderFooter, Hyperlink, ImageConfig, MergedRange, OutlineGroup, PageSetup,
+    PageView, PivotTableConfig, PrintImage, RichTextSegment, SheetConfig, SheetProtection,
+    SheetView, SheetVisibility, SparklineConfig, TableColumnTotal, TableOptions, TextboxConfig,
+    TotalFunction, UnprotectedRange, UtcSecond, ValidationConfig, PRINT_SECTIONS,
 };
 use indexmap::IndexMap;
 use pyo3::prelude::*;
@@ -2007,6 +2007,7 @@ pub(crate) fn extract_cells(py_dict: &Bound<'_, pyo3::types::PyDict>) -> PyResul
 const PAGE_SETUP_KEYS: &[&str] = &[
     "orientation",
     "paper_size",
+    "first_page_number",
     "margins",
     "print_area",
     "repeat_rows",
@@ -2024,6 +2025,8 @@ const PAGE_SETUP_KEYS: &[&str] = &[
     "column_breaks",
     "header",
     "footer",
+    "header_images",
+    "footer_images",
     "header_footer_scale_with_doc",
     "header_footer_align_with_margins",
 ];
@@ -2264,36 +2267,107 @@ fn page_setup_breaks(
     Ok(breaks)
 }
 
-/// A header or footer text, checked the way rust_xlsxwriter measures it.
-///
-/// The crate drops a text over the limit with only a warning on stderr. A
-/// picture code (`&G`, `&[Picture]`) is refused because `page_setup` places
-/// no header or footer image, and the code would point at nothing.
+fn page_setup_images(
+    dict: &Bound<'_, pyo3::types::PyDict>,
+    context: &str,
+    image_key: &str,
+) -> PyResult<[Option<PrintImage>; 3]> {
+    let mut images = [None, None, None];
+    if let Some(value) = page_setup_value(dict, image_key)? {
+        let map = mapping_as_dict(&value)?.ok_or_else(|| {
+            crate::errors::configuration_type(format!(
+                "{context}: '{image_key}' must be a mapping, got {}",
+                pytype_name(&value)
+            ))
+        })?;
+        let location = format!("{context}['{image_key}']");
+        reject_unknown_dict_keys(&map, &location, &PRINT_SECTIONS)?;
+        for (index, section) in PRINT_SECTIONS.iter().enumerate() {
+            let Some(source) = map.get_item(*section)? else {
+                continue;
+            };
+            images[index] = Some(if let Ok(data) = source.cast::<pyo3::types::PyBytes>() {
+                PrintImage::Data(data.as_bytes().to_vec())
+            } else if source.is_instance_of::<pyo3::types::PyString>() {
+                PrintImage::Path(option_text(&source, &location, section)?)
+            } else {
+                return Err(crate::errors::configuration_type(format!(
+                    "{location}: '{section}' must be an image path (str) or bytes, got {}",
+                    pytype_name(&source)
+                )));
+            });
+        }
+    }
+    Ok(images)
+}
+
+/// An image-only header/footer gets the matching codes automatically.
+/// With explicit text, match each picture to exactly one section.
 fn page_setup_header_footer(
-    value: &Bound<'_, PyAny>,
+    dict: &Bound<'_, pyo3::types::PyDict>,
     context: &str,
     key: &str,
-) -> PyResult<String> {
-    let text = page_setup_string(value, context, key)?;
+) -> PyResult<Option<HeaderFooter>> {
+    let image_key = format!("{key}_images");
+    let mut part = HeaderFooter {
+        images: page_setup_images(dict, context, &image_key)?,
+        ..Default::default()
+    };
+    let Some(value) = page_setup_value(dict, key)? else {
+        for (image, marker) in part.images.iter().zip(["&L&G", "&C&G", "&R&G"]) {
+            if image.is_some() {
+                part.text.push_str(marker);
+            }
+        }
+        return Ok((!part.text.is_empty()).then_some(part));
+    };
+    let text = page_setup_string(&value, context, key)?;
     // Each && is literal. Only an unpaired & can start a long code.
     let mut length = text.encode_utf16().count();
     let mut rest = text.as_str();
-    let mut picture = false;
+    let mut section = None;
+    let mut pictures = [false; 3];
     while let Some((_, after)) = rest.split_once('&') {
         if let Some(tail) = after.strip_prefix('&') {
+            // Excel can reinterpret &&L&G as &&G and lose the image.
+            if tail.starts_with(['L', 'C', 'R']) && part.images.iter().any(Option::is_some) {
+                return Err(crate::errors::configuration(format!(
+                    "{context}: '{key}' cannot combine an escaped section code (&&L, &&C or &&R) with images"
+                )));
+            }
             rest = tail;
             continue;
         }
         rest = after;
-        picture |= after.starts_with('G');
+        if let Some(i) = ['L', 'C', 'R']
+            .iter()
+            .position(|&code| after.starts_with(code))
+        {
+            section = Some(i);
+        }
+        let mut picture = after.starts_with('G');
         for &(long, short) in HEADER_FOOTER_LONG_CODES {
             if let Some(tail) = after.strip_prefix(&long[1..]) {
                 // Both forms are ASCII.
                 length -= long.len() - short.len();
-                picture |= short == "&G";
+                picture = short == "&G";
                 rest = tail;
                 break;
             }
+        }
+        if picture {
+            let i = section.ok_or_else(|| {
+                crate::errors::configuration(format!(
+                    "{context}: '{key}' contains a picture code without &L, &C or &R"
+                ))
+            })?;
+            if pictures[i] {
+                return Err(crate::errors::configuration(format!(
+                    "{context}: '{key}' contains two picture codes in the {} section",
+                    PRINT_SECTIONS[i]
+                )));
+            }
+            pictures[i] = true;
         }
     }
     if length > MAX_HEADER_FOOTER_LEN {
@@ -2303,14 +2377,20 @@ fn page_setup_header_footer(
             context, key, length, MAX_HEADER_FOOTER_LEN
         )));
     }
-    if picture {
-        return Err(crate::errors::configuration(format!(
-            "{}: '{}' contains a picture code ('&G' or '&[Picture]'), and page_setup \
-             places no header or footer image. Write '&&' for a literal ampersand",
-            context, key
-        )));
+    for (i, section) in PRINT_SECTIONS.iter().enumerate() {
+        if pictures[i] && part.images[i].is_none() {
+            return Err(crate::errors::configuration(format!(
+                "{context}: '{key}' contains a picture code without '{image_key}' for '{section}'"
+            )));
+        }
+        if !pictures[i] && part.images[i].is_some() {
+            return Err(crate::errors::configuration(format!(
+                "{context}: '{image_key}' needs a picture code (&G or &[Picture]) in the {section} section of '{key}'"
+            )));
+        }
     }
-    Ok(text)
+    part.text = text;
+    Ok(Some(part))
 }
 
 /// `page_setup['margins']`: inches, each optional, `None` keeping Excel's default.
@@ -2394,6 +2474,10 @@ pub(crate) fn extract_page_setup(
                 }
             },
         );
+    }
+    if let Some(v) = page_setup_value(dict, "first_page_number")? {
+        setup.first_page_number =
+            Some(page_setup_int(&v, context, "'first_page_number'", 1, u16::MAX.into())? as u16);
     }
     if let Some(v) = page_setup_value(dict, "paper_size")? {
         setup.paper_size = Some(if v.is_instance_of::<pyo3::types::PyString>() {
@@ -2531,12 +2615,8 @@ pub(crate) fn extract_page_setup(
             MAX_COLUMN_INDEX,
         )?);
     }
-    if let Some(v) = page_setup_value(dict, "header")? {
-        setup.header = Some(page_setup_header_footer(&v, context, "header")?);
-    }
-    if let Some(v) = page_setup_value(dict, "footer")? {
-        setup.footer = Some(page_setup_header_footer(&v, context, "footer")?);
-    }
+    setup.header = page_setup_header_footer(dict, context, "header")?;
+    setup.footer = page_setup_header_footer(dict, context, "footer")?;
     setup.header_footer_scale_with_doc =
         page_setup_bool(dict, context, "header_footer_scale_with_doc")?;
     setup.header_footer_align_with_margins =
@@ -2888,10 +2968,10 @@ const PROPERTIES_KEYS: &[&str] = &[
     "custom",
 ];
 
-/// The longest property value or custom property name, in UTF-16 units, as
-/// Excel counts. How Excel shows a longer value is unproven, so it is refused;
-/// a refusal can be lifted later.
-const MAX_PROPERTY_LEN: usize = 255;
+/// Values through this length survived an Excel open/save round trip.
+/// Custom property names have a separate, shorter limit.
+const MAX_PROPERTY_VALUE: usize = 32_768;
+const MAX_PROPERTY_NAME: usize = 255;
 
 /// Excel's date range, in years; the writer's `ExcelDateTime` refuses the rest.
 const PROPERTY_YEARS: std::ops::RangeInclusive<i64> = 1900..=9999;
@@ -2942,16 +3022,15 @@ fn holds_excel_escape(text: &str) -> bool {
     })
 }
 
-/// A string of `properties`: a str of at most 255 UTF-16 units without
-/// control characters. `label` names the key, and the custom name with it.
+/// A document property value may include line breaks. A name must be one line.
 fn property_text(
     value: &Bound<'_, PyAny>,
     context: &str,
     label: &str,
-    allow_breaks: bool,
+    is_value: bool,
 ) -> PyResult<String> {
     let text = option_text(value, context, label)?;
-    if let Some(c) = forbidden_property_char(&text, allow_breaks) {
+    if let Some(c) = forbidden_property_char(&text, is_value) {
         let what = if c < ' ' {
             format!("the control character U+{:04X}", u32::from(c))
         } else {
@@ -2962,7 +3041,7 @@ fn property_text(
             context,
             label,
             what,
-            if allow_breaks {
+            if is_value {
                 "; only a tab and a line feed ('\\n') are allowed"
             } else {
                 ""
@@ -2970,10 +3049,15 @@ fn property_text(
         )));
     }
     let units = text.encode_utf16().count();
-    if units > MAX_PROPERTY_LEN {
+    let limit = if is_value {
+        MAX_PROPERTY_VALUE
+    } else {
+        MAX_PROPERTY_NAME
+    };
+    if units > limit {
         return Err(crate::errors::configuration(format!(
             "{}: {} is {} characters long, and a document property holds at most {}",
-            context, label, units, MAX_PROPERTY_LEN
+            context, label, units, limit
         )));
     }
     Ok(text)
@@ -3264,9 +3348,8 @@ const MAX_RANGE_NAME_LEN: usize = 255;
 ///
 /// Excel stores only a 16-bit hash of it. The writer (`utility::hash_password`)
 /// hashes the UTF-8 bytes and their count, which equals one value per
-/// character for ASCII only. Whether Excel computes the same hash for any
-/// other character is unproven, and a hash it does not match would lock the
-/// sheet against the password the caller typed, so such a password is refused,
+/// character for ASCII only. Excel failed to unprotect a sheet with the same
+/// non-ASCII password used to protect it. Such a password is refused,
 /// as is a control character. An empty password writes no hash at all,
 /// which is protection without a password; it is refused so that it cannot be
 /// mistaken for one, and the key is left out instead.

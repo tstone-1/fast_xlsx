@@ -161,7 +161,9 @@ xlsxturbo.df_to_xlsx(df, "styled_series.xlsx",
 `x_axis` and `y_axis` take a dict each; `x2_axis` and `y2_axis` do the same for the
 secondary axes and need a series with `secondary_axis: True` (in the chart or in its
 `combine` chart). On a bar chart the x axis is the horizontal value axis and the y axis
-the category axis. Pie and doughnut charts have no axes.
+the category axis. A bar chart can plot a series on a secondary axis, but
+`x2_axis` and `y2_axis` settings are refused because Excel can ignore a
+specified maximum. Pie and doughnut charts have no axes.
 
 ```python
 xlsxturbo.df_to_xlsx(df, "axes.xlsx",
@@ -383,7 +385,7 @@ xlsxturbo.df_to_xlsx(df, "catalog.xlsx",
 - `scale_height` (float): Height scale factor (1.0 = original)
 - `width`, `height` (int pixels, 1 to 100,000): Displayed size. Either may be given alone; not together with the scale factor of the same side. The image's own resolution is taken into account, so `width: 100` draws 100 pixels wide for a 72 dpi image too
 - `keep_aspect_ratio` (bool): With both `width` and `height`, fit the image inside that box without distorting it
-- `fit_to_cell` (str): Scale the image to the size of its cell: `stretch` fills the cell, `keep_aspect_ratio` keeps the proportions. Not with offsets, scale factors, `width` or `height`
+- `fit_to_cell` (str): Scale the image to the size of its cell: `stretch` fills the cell, `keep_aspect_ratio` keeps the proportions and anchors at the top left, and `centered` keeps the proportions and centres the image. Not with offsets, scale factors, `width` or `height`
 - `x_offset`, `y_offset` (int pixels, at most 100,000): Shift within the anchor cell
 - `alt_text` (str): Alternative text for accessibility
 - `decorative` (bool): Mark the image as decorative, so screen readers skip it

@@ -636,32 +636,6 @@ fn total_takes_column_format(total: &TableColumnTotal) -> bool {
         )
 }
 
-/// Refuse a named total function on a column whose header holds `@`.
-///
-/// The writer builds the `SUBTOTAL` formula from the header and escapes `'`,
-/// `#`, `[` and `]` in it with a `'`, but not `@`, which is special in a
-/// structured reference: `[@b]` means "this row of column b". A formula given
-/// with `'@` is taken.
-fn reject_unescaped_total_references(
-    headers: &[String],
-    totals: &[Option<&TableColumnTotal>],
-) -> Result<(), String> {
-    for (header, total) in headers.iter().zip(totals) {
-        let named = total
-            .and_then(|t| t.function.as_ref())
-            .is_some_and(|function| !matches!(function, TotalFunction::Custom(_)));
-        if named && header.contains('@') {
-            return Err(format!(
-                "table_options['columns']: column '{}' has '@' in its header, which the \
-                 total-row formula would not escape. Give a formula instead, writing '@ for \
-                 the '@', as in '=SUBTOTAL(109,[a'@b])'",
-                header
-            ));
-        }
-    }
-    Ok(())
-}
-
 /// The rows a frame's table adds below its data: 1 for a total row, else 0.
 ///
 /// For the layout checks of a sheet that holds several frames, which run
@@ -885,9 +859,6 @@ pub(crate) fn write_frame(
         } else {
             Cow::Borrowed(columns.as_slice())
         };
-        if total_row {
-            reject_unescaped_total_references(&headers, &column_totals)?;
-        }
         for (col_idx, col_name) in headers.iter().enumerate() {
             let col = col_idx as u16; // the frame width was checked against Excel's grid
             if track_widths {

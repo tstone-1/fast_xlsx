@@ -157,12 +157,16 @@ class TestEachKey:
             assert fragment in app
 
     def test_longest_accepted_value(self, tmp_path: Path) -> None:
-        """255 characters are accepted, and an astral character counts as two, as in Excel."""
+        """The value limit counts UTF-16 units, independent of the custom name limit."""
         path = tmp_path / "long.xlsx"
-        xlsxturbo.df_to_xlsx(_frame(), path, properties={"title": "x" * 255, "subject": "\U0001f600" * 127 + "x"})
-        assert "x" * 255 in _part(path, CORE)
-        with pytest.raises(xlsxturbo.ConfigurationError, match=r"'subject' is 256 characters long"):
-            xlsxturbo.df_to_xlsx(_frame(), path, properties={"subject": "\U0001f600" * 128})
+        text = "\U0001f600" * 16384
+        xlsxturbo.df_to_xlsx(_frame(), path, properties={
+            "title": text, "company": text, "custom": {"N" * 255: text},
+        })
+        for part in (CORE, APP, "docProps/custom.xml"):
+            assert text in _part(path, part)
+        with pytest.raises(xlsxturbo.ConfigurationError, match=r"'subject' is 32769 characters long"):
+            xlsxturbo.df_to_xlsx(_frame(), path, properties={"subject": text + "x"})
 
     def test_tab_is_kept(self, tmp_path: Path) -> None:
         """A tab is allowed in a value."""
@@ -438,7 +442,7 @@ class TestCustom:
             ({"N": "a￾"}, xlsxturbo.ConfigurationError, r"U\+FFFE, a character XML does not allow"),
             ({"N": pd.NaT}, xlsxturbo.ConfigurationError, r"custom\['N'\] is NaT"),
             ({"N": ""}, xlsxturbo.ConfigurationError, r"custom\['N'\] is an empty string"),
-            ({"N": "x" * 256}, xlsxturbo.ConfigurationError, r"custom\['N'\] is 256 characters long"),
+            ({"N": "x" * 32769}, xlsxturbo.ConfigurationError, r"custom\['N'\] is 32769 characters long"),
             ({"N": "a\x01"}, xlsxturbo.ConfigurationError, r"custom\['N'\] contains the control character U\+0001"),
             ({"N": datetime(2024, 1, 1)}, xlsxturbo.ConfigurationError, r"custom\['N'\] is a naive datetime"),
             ({"N": date(2024, 1, 1)}, xlsxturbo.ConfigurationTypeError, r"custom\['N'\] is a date without a time"),
@@ -489,9 +493,9 @@ class TestRefused:
             ({"title": 5}, xlsxturbo.ConfigurationTypeError, r"properties: 'title' must be a string, got int"),
             ({"author": b"x"}, xlsxturbo.ConfigurationTypeError, r"properties: 'author' must be a string, got bytes"),
             (
-                {"title": "x" * 256},
+                {"title": "x" * 32769},
                 xlsxturbo.ConfigurationError,
-                r"properties: 'title' is 256 characters long, and a document property holds at most 255",
+                r"properties: 'title' is 32769 characters long, and a document property holds at most 32768",
             ),
             (
                 {"company": "a\x00b"},

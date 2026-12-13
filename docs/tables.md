@@ -240,10 +240,9 @@ currency and the latest of a date column as a date. A `'count'`, `'count_nums'`,
 of dates is not a date. A column whose values mix numbers, dates and datetimes has no one
 format, and its total stays unformatted too.
 
-The writer builds each named function's formula from the column header and escapes
-`'`, `#`, `[` and `]` in it, but not `@`, which is special in a structured reference
-(`[@Q1]` means "this row of Q1"). A named function on a column whose header holds `@` is
-therefore refused; give the formula yourself, with `'@` for the `@`:
+A named total such as `"sum"` works with a column name containing `@`.
+In a **custom** formula, escape the `@` with an apostrophe to distinguish it
+from the current-row operator:
 
 ```python
 at = pd.DataFrame({"cost@site": [5, 7]})

@@ -330,12 +330,12 @@ control before the claim held.
 
 - **#232, `insert_chart()` refuses `Polynomial(6)` and `MovingAverage(4)`**, although the crate documents 2-6 and 2-4 (`(2..6)` and `(2..4)` in `Chart::validate()`). `src/apply/charts/series.rs` caps a trendline `order` at 5 and `period` at 3. After the fix, raise both caps by one, with the docs page and `types.py` comments. Fixed on `main` on 2026-12-06 (commit a169f87, not released yet): a moving-average period is 2-255 there, and the crate also refuses a period of the series length or more when it knows the length, because Excel then shows no trendline. When the caps are lifted, add that length check here too: xlsxturbo always knows the row count.
 - **#233, `Formula::new()` strips a trailing `}` from every formula**, so `={1,2,3}` is written as `{1,2,3` and Excel shows its repair prompt. `formula_columns` had written such a template broken since 0.9.0. `types::whole_formula` appends a second `}` for the writer to strip, in formula columns, validation formulas and conditional-format formulas. `TestFormulaEndingInAnArrayConstant` pins the written text, so it fails with a doubled brace once the writer is fixed; delete the function then.
-- **#234, `insert_image_fit_to_cell_centered()` underflows for a row of height 0** (panic in a debug build, an anchor in row 107374184 in a release build). `fit_to_cell` on images therefore offers `stretch` and `keep_aspect_ratio` only, not a centred mode.
+- **#234, zero-height rows.** The centred fit underflowed in 0.105.0. Fixed in 0.106.0 and exposed as `fit_to_cell="centered"`.
 - **#235, six error messages print `{num_rules}` or `{name}` literally** (icon set rule count, VBA name). xlsxturbo checks the icon count itself, so its users never see the first; it does not set VBA names.
 
 **Found 2026-12-06 while adding `page_setup`, confirmed in the 0.105.0 source, filed the same day and open since, each with a gap or refusal here that goes when the fix is released:**
 
-- **#236, `set_print_first_page_number(2)` writes `useFirstPageNumber="2"`** and never `firstPageNumber` (`worksheet.rs`, the `pageSetup` attributes). In the file format `useFirstPageNumber` is a flag and the number belongs in `firstPageNumber`. `page_setup` has no first-page-number key for that reason; add it when the crate writes both attributes.
+- **#236, first page number.** In 0.105.0 the number went into the flag `useFirstPageNumber`. Version 0.106.0 writes `firstPageNumber` separately, so `page_setup` now exposes it.
 - **#237, `set_header()` / `set_footer()` rewrite a long code after an escaped ampersand**: `&&[Page]` is written as `&&P`, which prints "&P" and not "&[Page]", because the codes are replaced with plain `.replace()` calls. `escaped_long_code` in `src/extract.rs` refuses such a header or footer.
 
 **Found 2026-12-06 while adding `sheet_view`, measured with a Rust program against 0.105.0:**
@@ -348,15 +348,15 @@ Not filed yet:
 
 **Found 2026-12-06 while adding `properties` and `protection`, read in the 0.105.0 source, measured in the written XML and, for `vt:r8`, in Excel, not filed yet:**
 
-- **`utility::hash_password` hashes the UTF-8 bytes of the password and XORs in their count.** For ASCII that is one value per character; for any other character the bytes and the count differ from the characters, and whether Excel computes the same hash from the password typed is unproven. `protection` refuses a password outside printable ASCII (`extract::protection_password`). A sample with a non-ASCII password written by the crate directly is the measurement that would lift the refusal, or make the case upstream.
+- **`utility::hash_password` hashes UTF-8 bytes and uses the byte count.** Keep printable ASCII only. See the [Excel checks](#rust_xlsxwriter-01060).
 - **#239 (filed 2026-12-06, open): `docProps/custom.xml` writes a `vt:r8` through Rust's `Display` for `f64` (`custom.rs`, `write_vt_r_8`), which never uses an exponent, and Excel refuses the long form.** `1e300` becomes a 301-digit integer and `-0.0` becomes `-0`. Measured in Excel for Mac on 2026-12-06: a workbook opens when the number is written with at most 22 characters (`1e21`, `-1e20` and `1e-20`, 22 each; `0.12345678901234568`, 19; `1.2345678901234568e20`, 21) and shows the repair prompt "We found a problem with some content" at 23 or more (`1e22`, `-1e21`, `1e-21`, 23 each; `1.2345678901234567e-7`, written as `0.00000012345678901234566`, 25; `1e100`, `1e300`, `1e-100`). The same file with the element edited by hand to `1E+22` opens, so it is the long plain form Excel refuses, not the value. `properties` refuses a float whose written text, computed as the crate computes it, is longer than 22 characters (`MAX_PROPERTY_REAL_TEXT` in `src/extract.rs`), and writes `-0.0` as `0`. The fix upstream would be to write an exponent form, as `{:E}` or Excel's own `1E+22`, for such numbers; lift the refusal when it is released. Python XlsxWriter writes `1e+22` for the same value. Lift `MAX_PROPERTY_REAL_TEXT` when the crate writes an exponent.
-- **#240 (fixed on main in af9a3ff, still present in 0.105.0): `HyperlinkBase` is written without the `_xHHHH_` escaping every other text property gets** (`app.rs`, `write_hyperlink_base`, against `escape_attribute_escapes` for the title in `core.rs`). A literal `_x0041_` in the title is written as `_x005f_x0041_`, so Excel shows it as typed; in `hyperlink_base` it is written raw, and Excel decodes it: measured 2026-12-08 in Excel for Mac against rust_xlsxwriter `main` at 3f11e68 (still unescaped there), `https://x/_x0041_/` reads back as `https://x/A/` through AppleScript (`value of document property "Hyperlink base"`), while the title `T_x0041_T` in the same file reads back as typed. `properties` refuses a `hyperlink_base` holding `_x`, four hex digits and `_` (`holds_excel_escape` in `src/extract.rs`); lift that when the crate escapes the key.
+- **#240 (fixed on main in af9a3ff, still present in 0.105.0): `HyperlinkBase` is written without the `_xHHHH_` escaping every other text property gets** (`app.rs`, `write_hyperlink_base`, against `escape_attribute_escapes` for the title in `core.rs`). A literal `_x0041_` in the title is written as `_x005f_x0041_`, so Excel shows it as typed; in `hyperlink_base` it is written raw, and Excel decodes it: measured 2026-12-08 in Excel for Mac against rust_xlsxwriter `main` at 3f11e68 (still unescaped there), `https://x/_x0041_/` reads back as `https://x/A/` through AppleScript (`value of document property "Hyperlink base"`), while the title `T_x0041_T` in the same file reads back as typed. Before 0.106.0, `properties` refused a `hyperlink_base` holding `_x`, four hex digits and `_`.
 - **`ProtectionOptions::contents` is read for chart sheets only**; a worksheet always gets `sheet="1"`. xlsxturbo writes no chart sheets, so `protection` has no `contents` key.
 - **No workbook structure protection.** The crate has `Workbook::read_only_recommended()` but nothing that writes `<workbookProtection>`, so `protection` is per sheet only.
 
 **Found 2026-12-06 while adding `table_options`, read in the 0.105.0 source (`table.rs`, `worksheet.rs::add_table`) and measured in the written XML, not filed yet:**
 
-- **A named total function on a column whose header holds `@` is written with the `@` unescaped.** `TableColumn::total_function()` escapes `'`, `#`, `]` and `[` with a `'` (as Python XlsxWriter's `_table_function_to_formula` does) but not `@`, which is special in a structured reference: a header `@lead` gives `SUBTOTAL(109,[@lead])`, which reads as "this row of column lead". Reproducer: a two-column table with headers `cost@site` and `@lead`, `TableColumn::new().set_total_function(TableFunction::Sum)` on both and `set_total_row(true)`; the sheet carries `<f>SUBTOTAL(109,[cost@site])</f>` and `<f>SUBTOTAL(109,[@lead])</f>`. Whether Excel needs `'@` in the middle of a name as well is not measured. Measured 2026-12-06: Excel for Mac opened that crate-written workbook (`SUBTOTAL(109,[cost@site])`, `SUBTOTAL(109,[@lead])`) without a repair prompt; whether it computes the right totals there is not verified, so the refusal stays. `table_options` refuses a named function there (`reject_unescaped_total_references` in `src/convert.rs`) and takes a formula written with `'@`; file it once Excel's totals for both forms are verified.
+- **Named totals leave `@` unescaped in the header reference.** Excel calculates the intended total and adds the escape itself. See the [Excel checks](#rust_xlsxwriter-01060).
 - **A custom total formula is copied as given**, while `TableColumn::set_formula` runs `escape_table_functions()` to store `@` as `[#This Row],`. `table_options` refuses an `@` that is an operator (`unescaped_at_sign` in `src/extract.rs`): one outside a string, outside a quoted sheet name (`'my@sheet'!A1`, with `''` for a quote) and not escaped by a `'` inside brackets. An `@` in a quoted sheet name is taken, because `Formula::new` only prefixes future functions and the formula reaches the cell and `<totalsRowFormula>` unchanged (pinned in `tests/test_table_options.py`).
 - **A column given both a total label and a total function gets the label in its cell and a mixed table part, without a word.** `add_table` tests the label first and writes only the label into the cell. In the table part, `write_column` writes `totalsRowLabel` and leaves out `totalsRowFunction`, but for a custom function it still writes `<totalsRowFormula>` beside the label, since that element depends on the function alone (`table.rs` ~1383-1406). Refused in `extract::table_column_total`.
 - **A total function or label on a table without `set_total_row(true)` loses its cell, not its attributes.** `add_table` writes the total cells only with the total row on, while `write_column` still writes `totalsRowLabel` or `totalsRowFunction` (and `<totalsRowFormula>` for a custom function) beside `totalsRowShown="0"` (`table.rs` ~1343-1406). Refused at extract time.
@@ -542,6 +542,37 @@ No build script, dependency, feature or `utility::check_name` change.
 - #239 and #240: finite custom floats use up to 15 significant digits and
   exponent notation. Literal escapes in hyperlink bases are now protected.
 - #231 and #241: see the outline comparison below.
+
+**Excel for Mac 16.115.2 checks, 2026-12-13.** Synthetic files, with a known good file
+and a mismatched XML closing tag as controls for the repair prompt. Check the workbook
+name before querying Excel. For selection probes edit only `activeCell` and `sqref`.
+Replacing a reference across the entire XML also moved a data cell and caused a repair.
+
+- #234 and #236: page layout showed the centred picture, header and footer pictures and
+  page 37. A zero-height row did not overflow. First page numbers 1, 37 and 65535 read
+  back unchanged, omission gave Auto (-4105). All six picture slots coexisted with a
+  comment and a worksheet picture. Forcing `&L&&L&G` past the writer left `&&G` in Excel.
+  Refuse escaped section markers on a header or footer with pictures.
+- Excel honoured the first visible tab independently of the active sheet and distinguished
+  hidden from very hidden. Frozen selections retained their active cell and full range,
+  including B2:D5 across a B3 freeze. A window origin C8 with B3 frozen put the panes
+  at C8, B8, C3 and B3. A scrolling origin D20 became A20 with only rows frozen and
+  D1 with only columns frozen. Keep the two origin checks.
+- A sheet protected directly by the crate with `Täst` stayed protected after Excel tried
+  the same password. ASCII worked, as did protecting and unprotecting in Excel with `Täst`.
+- All ten built-in text properties survived an Excel save at 256 and 32768 characters,
+  and custom values at 256, 1024, 32767 and 32768. A separate cell confirmed the save.
+  Custom names were not tested. Uppercase `_X0041_` stayed literal in `hyperlink_base`.
+- Named sums returned 42 for 35 and 7 under `cost@site`, `@site`, `@`, `a@@b`, `test@`,
+  `@a@b`, `a@b` and `@When` beside `When`. Excel added the apostrophe escape itself.
+  Wide columns showed the date maximum as `2025-03-07 00:00:00` and the sum as `$30.00`.
+  A narrow date column and a number indented 250 at width 100 showed hashes.
+- With series [3, 4, 7] and [300, 400, 700] on separate axes, the secondary bar
+  value axis had the x2 title but maximum 800, the automatic result, despite x2 maximum
+  1200 and y2 maximum 1400. A column chart showed the y2 title and 1400. Keep
+  `secondary_axis=True` available for bars but refuse custom secondary axes.
+- Actual F2 and Enter keystrokes converted `=1+1`, `001` and `TRUE` to a formula returning
+  2, the number 1 and a Boolean. With `quote_prefix=True` all three stayed text.
 
 ## The check of #232-#239 against `main` (2026-12-08)
 

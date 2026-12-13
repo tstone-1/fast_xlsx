@@ -141,6 +141,21 @@ pub(crate) type SparklineConfig = HashMap<String, Py<PyAny>>;
 /// Type alias for pivot table config: location -> pivot table options dict
 pub(crate) type PivotTableConfig = HashMap<String, Py<PyAny>>;
 
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum PrintImage {
+    Path(String),
+    Data(Vec<u8>),
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(crate) struct HeaderFooter {
+    pub(crate) text: String,
+    /// Left, centre, right, in Excel's section order.
+    pub(crate) images: [Option<PrintImage>; 3],
+}
+
+pub(crate) const PRINT_SECTIONS: [&str; 3] = ["left", "center", "right"];
+
 /// How a sheet prints: the `page_setup` option, validated at extract time.
 ///
 /// Typed eagerly rather than kept as a blob, because nothing in it needs a
@@ -154,6 +169,7 @@ pub(crate) struct PageSetup {
     pub(crate) landscape: Option<bool>,
     /// Excel's paper index, 0 (printer default) to 118, excluding 48 and 49.
     pub(crate) paper_size: Option<u8>,
+    pub(crate) first_page_number: Option<u16>,
     /// Left, right, top, bottom, header, footer in inches; `None` keeps Excel's default.
     pub(crate) margins: Option<[Option<f64>; 6]>,
     /// Zero-based (first_row, first_col, last_row, last_col).
@@ -175,8 +191,8 @@ pub(crate) struct PageSetup {
     pub(crate) row_breaks: Option<Vec<u32>>,
     /// Zero-based columns that start a new page, each at least 1.
     pub(crate) column_breaks: Option<Vec<u32>>,
-    pub(crate) header: Option<String>,
-    pub(crate) footer: Option<String>,
+    pub(crate) header: Option<HeaderFooter>,
+    pub(crate) footer: Option<HeaderFooter>,
     pub(crate) header_footer_scale_with_doc: Option<bool>,
     pub(crate) header_footer_align_with_margins: Option<bool>,
 }

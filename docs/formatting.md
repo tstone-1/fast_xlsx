@@ -149,7 +149,7 @@ takes the key too, and the second whether a `rich_text` segment does.
 | `border_diagonal_type` | no | `'up'`, `'down'` or `'up_down'` | direction of the diagonal | no |
 | `border_diagonal_color` | no | colour | colour of the diagonal | no |
 | `rotation` | no | integer -90 to 90, or 270 | text angle; 270 stacks the letters vertically | no |
-| `indent` | no | integer 0 to 250 | indent level | no |
+| `indent` | no | integer 0 to 250 | indent level. Large indents can leave no room for a number, so Excel displays `###` | no |
 | `shrink` | no | bool | shrinks the text to fit the cell width | no |
 | `reading_order` | no | `'context'`, `'left_to_right'` or `'right_to_left'` | text direction; `'context'` is Excel's default | no |
 | `locked` | no | bool | `False` leaves the cell editable on a protected sheet | no |

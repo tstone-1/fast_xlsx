@@ -210,12 +210,13 @@ fn image_data(view: &OptionMap<'_, '_>) -> Result<Vec<u8>, String> {
 
 /// How a `fit_to_cell` image is scaled into its cell.
 ///
-/// When adding centred placement, test a zero-height row. Before 0.106.0
+/// Centred placement requires 0.106.0. In a zero-height row, older versions of
 /// the writer underflowed there and anchored the image past Excel's last row.
 #[derive(Clone, Copy)]
 enum FitToCell {
     Stretch,
     KeepAspectRatio,
+    Centered,
 }
 
 /// Where an image goes in its anchor cell.
@@ -310,6 +311,9 @@ pub(crate) fn apply_images(
 
         match placement {
             Placement::Offset(x, y) => worksheet.insert_image_with_offset(row, col, &image, x, y),
+            Placement::Fit(FitToCell::Centered) => {
+                worksheet.insert_image_fit_to_cell_centered(row, col, &image)
+            }
             Placement::Fit(FitToCell::Stretch) => {
                 worksheet.insert_image_fit_to_cell(row, col, &image, false)
             }
@@ -339,6 +343,7 @@ fn apply_image_options(
         &[
             ("stretch", FitToCell::Stretch),
             ("keep_aspect_ratio", FitToCell::KeepAspectRatio),
+            ("centered", FitToCell::Centered),
         ],
     )?;
     if fit.is_some() {
