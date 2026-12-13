@@ -759,7 +759,7 @@ fn csv_to_xlsx(
 ///                      formula_columns, merged_ranges, hyperlinks, comments, validations,
 ///                      rich_text, images, checkboxes, textboxes, charts, sparklines, cells and table_options.
 ///                      Plain column_widths, header_format, column_formats, pivot_tables,
-///                      page_setup, sheet_view, protection, properties, freeze_panes,
+///                      page_setup, sheet_view, protection, properties, read_only_recommended, freeze_panes,
 ///                      autofilter and tab_color remain supported.
 ///     column_formats: Dict mapping column name patterns to format dicts (default: None)
 ///                     Supports wildcards: "prefix*", "*suffix", "*contains*", or exact match.
@@ -859,11 +859,12 @@ fn csv_to_xlsx(
 ///            Cells are written after all DataFrame data, so they can overwrite data cells.
 ///            Example: {"B9": "Label", "D6": {"value": "000123456789", "num_format": "@"}}
 ///     page_setup: Dict of print settings for the sheet (default: None). Keys:
-///                 orientation ("portrait", "landscape"), paper_size (index 0-41 or
+///                 orientation ("portrait", "landscape"), paper_size (index 0-47 or 50-118, or
 ///                 "letter", "tabloid", "legal", "a3", "a4", "a5", lowercase), margins
 ///                 (dict of left, right, top, bottom, header, footer, each 0 to 50
-///                 inches; a margin left out keeps Excel's default), print_area ("A1:D20"), repeat_rows and
-///                 repeat_columns (a zero-based index or a (first, last) pair),
+///                 inches; a margin left out keeps Excel's default),
+///                 print_area ("B2", "A1:D20" or "A:D"), repeat_rows and repeat_columns
+///                 (a zero-based index or a (first, last) pair, also "A:B" for columns),
 ///                 fit_to_pages ((width, height), 0 meaning as many as needed), scale
 ///                 (10-400), print_gridlines, print_headings, black_and_white, draft,
 ///                 center_horizontally, center_vertically, page_order ("down_then_over",
@@ -895,6 +896,8 @@ fn csv_to_xlsx(
 ///                 (column A when no column is frozen, row 1 when no row is).
 ///                 "page_layout" cannot be combined with freeze_panes.
 ///                 df_to_xlsx writes one sheet, so "hidden" is refused there.
+///     read_only_recommended: Ask Excel to suggest opening the workbook read-only
+///                            (default: False). This does not prevent editing.
 ///     properties: Dict of document properties of the workbook, shown in Excel under
 ///                 File > Info (default: None). Keys: title, subject, author, manager,
 ///                 company, category, keywords, comments, status, hyperlink_base (str,
@@ -1025,6 +1028,7 @@ fn csv_to_xlsx(
     table_options = None,
     row_groups = None,
     column_groups = None,
+    read_only_recommended = false,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn df_to_xlsx<'py>(
@@ -1068,6 +1072,7 @@ fn df_to_xlsx<'py>(
     table_options: Option<&Bound<'py, PyAny>>,
     row_groups: Option<&Bound<'py, PyAny>>,
     column_groups: Option<&Bound<'py, PyAny>>,
+    read_only_recommended: bool,
 ) -> PyResult<(u32, u16)> {
     let output = OutputArg::from_py(output_path)?;
     require_supported_dataframe(df, None)?;
@@ -1186,6 +1191,7 @@ fn df_to_xlsx<'py>(
             defined_names: defined_names.as_ref(),
             compression_level,
             properties: properties.as_ref(),
+            read_only_recommended,
         },
     )?;
     output.deliver(&buffer)?;
@@ -1258,7 +1264,7 @@ fn version() -> &'static str {
 ///                      formula_columns, merged_ranges, hyperlinks, comments, validations,
 ///                      rich_text, images, checkboxes, textboxes, charts, sparklines, cells and table_options.
 ///                      Plain column_widths, header_format, column_formats, pivot_tables,
-///                      page_setup, sheet_view, protection, properties, freeze_panes,
+///                      page_setup, sheet_view, protection, properties, read_only_recommended, freeze_panes,
 ///                      autofilter and tab_color remain supported.
 ///     column_formats: Dict mapping column name patterns to format dicts (default: None)
 ///                     Supports wildcards: "prefix*", "*suffix", "*contains*", or exact match.
@@ -1338,11 +1344,12 @@ fn version() -> &'static str {
 ///            Cells are written after all DataFrame data, so they can overwrite data cells.
 ///            Example: {"B9": "Label", "D6": {"value": "000123456789", "num_format": "@"}}
 ///     page_setup: Dict of print settings for the sheet (default: None). Keys:
-///                 orientation ("portrait", "landscape"), paper_size (index 0-41 or
+///                 orientation ("portrait", "landscape"), paper_size (index 0-47 or 50-118, or
 ///                 "letter", "tabloid", "legal", "a3", "a4", "a5", lowercase), margins
 ///                 (dict of left, right, top, bottom, header, footer, each 0 to 50
-///                 inches; a margin left out keeps Excel's default), print_area ("A1:D20"), repeat_rows and
-///                 repeat_columns (a zero-based index or a (first, last) pair),
+///                 inches; a margin left out keeps Excel's default),
+///                 print_area ("B2", "A1:D20" or "A:D"), repeat_rows and repeat_columns
+///                 (a zero-based index or a (first, last) pair, also "A:B" for columns),
 ///                 fit_to_pages ((width, height), 0 meaning as many as needed), scale
 ///                 (10-400), print_gridlines, print_headings, black_and_white, draft,
 ///                 center_horizontally, center_vertically, page_order ("down_then_over",
@@ -1373,6 +1380,8 @@ fn version() -> &'static str {
 ///                 freeze cell; freeze_panes_top_left_cell scrolls a frozen axis only
 ///                 (column A when no column is frozen, row 1 when no row is).
 ///                 "page_layout" cannot be combined with freeze_panes.
+///     read_only_recommended: Ask Excel to suggest opening the workbook read-only
+///                            (default: False). This does not prevent editing.
 ///     properties: Dict of document properties of the workbook, shown in Excel under
 ///                 File > Info (default: None). Keys: title, subject, author, manager,
 ///                 company, category, keywords, comments, status, hyperlink_base (str,
@@ -1505,6 +1514,7 @@ fn version() -> &'static str {
     table_options = None,
     row_groups = None,
     column_groups = None,
+    read_only_recommended = false,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn dfs_to_xlsx<'py>(
@@ -1547,6 +1557,7 @@ fn dfs_to_xlsx<'py>(
     table_options: Option<&Bound<'py, PyAny>>,
     row_groups: Option<&Bound<'py, PyAny>>,
     column_groups: Option<&Bound<'py, PyAny>>,
+    read_only_recommended: bool,
 ) -> PyResult<Vec<(u32, u16)>> {
     let output = OutputArg::from_py(output_path)?;
     if sheets.is_empty() {
@@ -1883,6 +1894,7 @@ fn dfs_to_xlsx<'py>(
             defined_names: defined_names.as_ref(),
             compression_level,
             properties: properties.as_ref(),
+            read_only_recommended,
         },
         output.destination(&mut buffer),
     )?;

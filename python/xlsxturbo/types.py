@@ -1059,7 +1059,7 @@ class CellValueOptions(_CellValueRequired, total=False):
 PageOrientation = Literal["portrait", "landscape"]
 PageOrder = Literal["down_then_over", "over_then_down"]
 # Names from the paper index table of the writer's documentation, lowercase
-# only; any other paper is given by its index, 0 (printer default) to 41.
+# only; any other paper is given by its index, 0 (printer default) to 118, excluding 48 and 49.
 PaperName = Literal["letter", "tabloid", "legal", "a3", "a4", "a5"]
 
 
@@ -1084,12 +1084,12 @@ class PageSetupOptions(TypedDict, total=False):
     """
 
     orientation: PageOrientation  # Default 'portrait'
-    paper_size: int | PaperName  # Excel's paper index 0-41, 0 is the printer default; or a name
+    paper_size: int | PaperName  # Excel's paper index 0-47 or 50-118, 0 is the printer default; or a name
     margins: PageMargins  # Inches
-    print_area: str  # Range to print, e.g. 'A1:D20'
+    print_area: str  # Cell, range or whole columns, e.g. 'B2', 'A1:D20' or 'A:D'
     # The pairs below are any two-element sequence, a tuple or a list; never a str or bytes.
     repeat_rows: int | Sequence[int]  # Zero-based row, or (first, last), printed atop every page
-    repeat_columns: int | Sequence[int]  # Zero-based column, or (first, last), printed left on every page
+    repeat_columns: int | Sequence[int] | str  # Zero-based column, (first, last) or 'A:B'
     fit_to_pages: Sequence[int]  # (width, height) in pages; 0 means as many as needed
     scale: int  # Print scale in percent, 10-400
     print_gridlines: bool  # Print the cell gridlines

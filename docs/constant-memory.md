@@ -49,7 +49,7 @@ xlsxturbo.dfs_to_xlsx([
 
 Plain `column_widths`, `header_format`, `column_formats` and `pivot_tables` remain supported. So do
 `freeze_panes`, `autofilter`, `tab_color`, `page_setup`, `sheet_view`, `protection`, `row_groups`, `column_groups` and `startrow`, which are properties of the sheet
-and need no second pass over the rows. `compression_level` and `properties` apply too: they
+and need no second pass over the rows. `compression_level`, `properties` and `read_only_recommended` apply too: they
 are set when the file is saved.
 
 [Several frames on one sheet](multi-sheet-workbooks.md#several-frames-on-one-sheet) work as

@@ -206,7 +206,7 @@ conversion and arrived as a plain `TypeError`. It is read by an extractor now, l
 `column_widths` and `row_heights`, and the same mistake is a `ConfigurationTypeError` that
 names the entry. That class is a `TypeError`, so an existing `except TypeError` still
 catches it. The scalar options the signature types (`header`, `autofit`, `table_style`,
-`table_name`, `autofilter`, `constant_memory`, `sheet_name`) still raise the plain one, so
+`table_name`, `autofilter`, `constant_memory`, `read_only_recommended`, `sheet_name`) still raise the plain one, so
 catch `(XlsxTurboError, TypeError)` if you need to treat all option-type mistakes alike.
 
 `row_heights` was on the binding's side of the line until 1.3.x, and moving it fixed

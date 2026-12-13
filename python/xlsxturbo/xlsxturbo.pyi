@@ -282,6 +282,7 @@ def df_to_xlsx(
     table_options: TableOptions | None = None,
     row_groups: Sequence[str | RowGroup] | None = None,
     column_groups: Sequence[str | ColumnGroup] | None = None,
+    read_only_recommended: bool = False,
 ) -> tuple[int, int]:
     """Convert a pandas or polars DataFrame to XLSX format.
 
@@ -323,7 +324,7 @@ def df_to_xlsx(
             formula_columns, merged_ranges, hyperlinks, comments, validations, rich_text,
             images, checkboxes, textboxes, charts, sparklines, cells and table_options. Plain column_widths,
             header_format, column_formats, pivot_tables, page_setup, sheet_view,
-            protection, properties, freeze_panes, autofilter and tab_color remain
+            protection, properties, read_only_recommended, freeze_panes, autofilter and tab_color remain
             supported.
         column_formats: Dict mapping column name patterns to format options.
             Patterns: 'prefix*', '*suffix', '*contains*', or exact match.
@@ -423,10 +424,11 @@ def df_to_xlsx(
             Example: {'B9': 'Label', 'D6': {'value': '000123456789', 'num_format': '@'}}
         page_setup: Dict of print settings for the sheet; every key is optional and
             one left out keeps Excel's default. Keys: orientation ('portrait',
-            'landscape'), paper_size (index 0-41, or 'letter', 'tabloid', 'legal',
+            'landscape'), paper_size (index 0-47 or 50-118, or 'letter', 'tabloid', 'legal',
             'a3', 'a4', 'a5', lowercase), margins (dict of left, right, top, bottom,
-            header, footer, each 0 to 50 inches), print_area ('A1:D20'), repeat_rows and repeat_columns
-            (a zero-based index or a (first, last) pair), fit_to_pages ((width,
+            header, footer, each 0 to 50 inches), print_area ('B2', 'A1:D20' or 'A:D'),
+            repeat_rows and repeat_columns (a zero-based index or a (first, last)
+            pair, also 'A:B' for columns), fit_to_pages ((width,
             height), 0 meaning as many as needed), scale (10-400), print_gridlines,
             print_headings, black_and_white, draft, center_horizontally,
             center_vertically, page_order ('down_then_over', 'over_then_down'),
@@ -458,6 +460,8 @@ def df_to_xlsx(
             combined with freeze_panes. df_to_xlsx writes one sheet,
             so 'hidden' is refused there.
             Example: {'zoom': 150, 'show_gridlines': False, 'selection': 'B2'}
+        read_only_recommended: Ask Excel to suggest opening the workbook read-only
+            (default: False). This does not prevent editing.
         properties: Dict of document properties of the workbook, shown in Excel under
             File > Info; every key is optional. Keys: title, subject, author,
             manager, company, category, keywords, comments, status, hyperlink_base
@@ -575,6 +579,7 @@ def dfs_to_xlsx(
     table_options: TableOptions | None = None,
     row_groups: Sequence[str | RowGroup] | None = None,
     column_groups: Sequence[str | ColumnGroup] | None = None,
+    read_only_recommended: bool = False,
 ) -> list[tuple[int, int]]:
     """Write multiple DataFrames to separate sheets in a single workbook.
 
@@ -620,7 +625,7 @@ def dfs_to_xlsx(
             formula_columns, merged_ranges, hyperlinks, comments, validations, rich_text,
             images, checkboxes, textboxes, charts, sparklines, cells and table_options. Plain column_widths,
             header_format, column_formats, pivot_tables, page_setup, sheet_view,
-            protection, properties, freeze_panes, autofilter and tab_color remain
+            protection, properties, read_only_recommended, freeze_panes, autofilter and tab_color remain
             supported.
         column_formats: Dict mapping column name patterns to format options.
             Patterns: 'prefix*', '*suffix', '*contains*', or exact match.
@@ -699,10 +704,11 @@ def dfs_to_xlsx(
             Example: {'B9': 'Label', 'D6': {'value': '000123456789', 'num_format': '@'}}
         page_setup: Dict of print settings for the sheet; every key is optional and
             one left out keeps Excel's default. Keys: orientation ('portrait',
-            'landscape'), paper_size (index 0-41, or 'letter', 'tabloid', 'legal',
+            'landscape'), paper_size (index 0-47 or 50-118, or 'letter', 'tabloid', 'legal',
             'a3', 'a4', 'a5', lowercase), margins (dict of left, right, top, bottom,
-            header, footer, each 0 to 50 inches), print_area ('A1:D20'), repeat_rows and repeat_columns
-            (a zero-based index or a (first, last) pair), fit_to_pages ((width,
+            header, footer, each 0 to 50 inches), print_area ('B2', 'A1:D20' or 'A:D'),
+            repeat_rows and repeat_columns (a zero-based index or a (first, last)
+            pair, also 'A:B' for columns), fit_to_pages ((width,
             height), 0 meaning as many as needed), scale (10-400), print_gridlines,
             print_headings, black_and_white, draft, center_horizontally,
             center_vertically, page_order ('down_then_over', 'over_then_down'),
@@ -733,6 +739,8 @@ def dfs_to_xlsx(
             column is frozen, row 1 when no row is). 'page_layout' cannot be
             combined with freeze_panes.
             Example: {'zoom': 150, 'show_gridlines': False, 'selection': 'B2'}
+        read_only_recommended: Ask Excel to suggest opening the workbook read-only
+            (default: False). This does not prevent editing.
         properties: Dict of document properties of the workbook, shown in Excel under
             File > Info; every key is optional. Keys: title, subject, author,
             manager, company, category, keywords, comments, status, hyperlink_base

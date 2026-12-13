@@ -108,7 +108,9 @@ _UNSET: Any = _Unset.TOKEN
 # Options the workbook accepts but a per-sheet dict does not. Kept as the
 # difference from the field list rather than as a second copy of it, so
 # `as_sheet_options` cannot drift from the dataclass.
-_WORKBOOK_ONLY = frozenset({"constant_memory", "defined_names", "compression_level", "properties"})
+_WORKBOOK_ONLY = frozenset(
+    {"constant_memory", "defined_names", "compression_level", "properties", "read_only_recommended"}
+)
 
 
 # What the repr shows in place of a password.
@@ -226,6 +228,7 @@ class ExportOptions:
     defined_names: Mapping[str, str] | None = _UNSET
     compression_level: int | None = _UNSET
     properties: DocumentProperties | None = _UNSET
+    read_only_recommended: bool = _UNSET
 
     def __repr__(self) -> str:
         """The dataclass repr, with the passwords inside ``protection`` shown as ``'***'``.

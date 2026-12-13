@@ -633,3 +633,38 @@ class TestEntryPoints:
         path = tmp_path / "buffer.xlsx"
         path.write_bytes(buffer.getvalue())
         assert "<dc:title>Buffered</dc:title>" in _part(path, CORE)
+
+
+class TestReadOnlyRecommended:
+    """The read-only prompt belongs to the workbook and is opt-in."""
+
+    @pytest.mark.parametrize("multi", [False, True])
+    @pytest.mark.parametrize("enabled", [None, False, True])
+    def test_workbook_prompt(self, tmp_path: Path, multi: bool, enabled: bool | None) -> None:
+        """Check both XML flags with explicit and omitted settings on each entry point."""
+        path = tmp_path / "prompt.xlsx"
+        options = ExportOptions(constant_memory=True)
+        if enabled is not None:
+            options = ExportOptions(constant_memory=True, read_only_recommended=enabled)
+        if multi:
+            xlsxturbo.dfs_to_xlsx([(_frame(), "A"), (_frame(), "B")], path, **options.as_kwargs())
+        else:
+            xlsxturbo.df_to_xlsx(_frame(), path, **options.as_kwargs())
+        workbook = _part(path, "xl/workbook.xml")
+        if enabled:
+            assert workbook.count('<fileSharing readOnlyRecommended="1"/>') == 1
+        else:
+            assert "<fileSharing" not in workbook
+        assert f"<DocSecurity>{2 if enabled else 0}</DocSecurity>" in _part(path, APP)
+
+    def test_not_per_sheet(self, tmp_path: Path) -> None:
+        """A sheet cannot set the workbook prompt."""
+        with pytest.raises(xlsxturbo.ConfigurationError, match="read_only_recommended"):
+            xlsxturbo.dfs_to_xlsx(
+                [(_frame(), "A", _untyped({"read_only_recommended": True}))], tmp_path / "bad.xlsx"
+            )
+
+    def test_requires_bool(self, tmp_path: Path) -> None:
+        """A truthy string must fail Boolean conversion."""
+        with pytest.raises(TypeError, match="bool"):
+            xlsxturbo.df_to_xlsx(_frame(), tmp_path / "bad.xlsx", read_only_recommended=_untyped("no"))

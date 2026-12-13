@@ -909,14 +909,7 @@ impl OutlineAxis {
                 let row = parse_cell_ref(&format!("A{}", token)).ok()?.0;
                 (row < MAX_ROW_1BASED).then_some(row)
             }
-            OutlineAxis::Columns => {
-                if token.is_empty() || !token.bytes().all(|b| b.is_ascii_alphabetic()) {
-                    return None;
-                }
-                parse_cell_ref(&format!("{}1", token))
-                    .ok()
-                    .map(|(_, col)| u32::from(col))
-            }
+            OutlineAxis::Columns => column_letter_index(token)?.ok().map(u32::from),
         }
     }
 
@@ -949,6 +942,26 @@ impl OutlineAxis {
             OutlineAxis::Columns => MAX_COLUMN_1BASED - 1,
         }
     }
+}
+
+/// A bare column has no row digits. Reuse the A1 parser for the XFD bound.
+fn column_letter_index(token: &str) -> Option<Result<u16, String>> {
+    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return None;
+    }
+    Some(parse_cell_ref(&format!("{token}1")).map(|(_, col)| col))
+}
+
+/// A mixed reference like A:B2 must go through the ordinary cell range parser.
+fn page_setup_columns(text: &str) -> Option<Result<(u16, u16), String>> {
+    let (left, right) = text.split_once(':')?;
+    let first = column_letter_index(left.trim())?;
+    let last = column_letter_index(right.trim())?;
+    Some(match (first, last) {
+        (Ok(a), Ok(b)) if a <= b => Ok((a, b)),
+        (Ok(_), Ok(_)) => Err(format!("first column '{left}' must not follow '{right}'")),
+        (Err(e), _) | (_, Err(e)) => Err(e),
+    })
 }
 
 /// Excel's deepest outline: eight levels, the sheet's own included, so seven
@@ -1916,8 +1929,8 @@ const PAPER_NAMES: &[(&str, u8)] = &[
     ("a5", 11),
 ];
 
-/// The last index of rust_xlsxwriter's paper table.
-const MAX_PAPER_INDEX: i64 = 41;
+/// MS-OI29500 18.3.1.63 lists paper sizes through 118, reserving 48 and 49.
+const MAX_PAPER_INDEX: i64 = 118;
 
 /// Excel keeps at most 1023 manual breaks per direction; the crate refuses more.
 const MAX_PAGE_BREAKS: usize = 1023;
@@ -2305,7 +2318,7 @@ pub(crate) fn extract_page_setup(
                 .map(|&(_, index)| index)
                 .ok_or_else(|| {
                     crate::errors::configuration(format!(
-                        "{}: unknown 'paper_size' '{}'. Valid names: {}, or an index from 0 to {}",
+                        "{}: unknown 'paper_size' '{}'. Valid names: {}, or an index from 0 to {} except 48 and 49",
                         context,
                         name,
                         PAPER_NAMES
@@ -2317,8 +2330,13 @@ pub(crate) fn extract_page_setup(
                     ))
                 })?
         } else {
-            // Safe: bounded by 0..=41.
-            page_setup_int(&v, context, "'paper_size'", 0, MAX_PAPER_INDEX)? as u8
+            let index = page_setup_int(&v, context, "'paper_size'", 0, MAX_PAPER_INDEX)?;
+            if matches!(index, 48 | 49) {
+                return Err(crate::errors::configuration(format!(
+                    "{context}: 'paper_size' {index} is reserved"
+                )));
+            }
+            index as u8
         });
     }
     if let Some(v) = page_setup_value(dict, "margins")? {
@@ -2326,9 +2344,14 @@ pub(crate) fn extract_page_setup(
     }
     if let Some(v) = page_setup_value(dict, "print_area")? {
         let range = page_setup_string(&v, context, "print_area")?;
-        let area = crate::parse::parse_cell_range(&range).map_err(|e| {
-            crate::errors::configuration(format!("{}: 'print_area': {}", context, e))
-        })?;
+        let area = if let Some(columns) = page_setup_columns(&range) {
+            columns.map(|(first, last)| (0, first, MAX_ROW_INDEX as u32, last))
+        } else if range.contains(':') {
+            crate::parse::parse_cell_range(&range)
+        } else {
+            crate::parse::parse_cell_ref(&range).map(|(r, c)| (r, c, r, c))
+        }
+        .map_err(|e| crate::errors::configuration(format!("{}: 'print_area': {}", context, e)))?;
         if i64::from(area.2) > MAX_ROW_INDEX {
             return Err(crate::errors::configuration(format!(
                 "{}: 'print_area' '{}' goes past Excel's last row, 1048576",
@@ -2350,8 +2373,20 @@ pub(crate) fn extract_page_setup(
         setup.repeat_rows = Some((first as u32, last as u32));
     }
     if let Some(v) = page_setup_value(dict, "repeat_columns")? {
-        let (first, last) = page_setup_span(&v, context, "repeat_columns", MAX_COLUMN_INDEX)?;
-        setup.repeat_columns = Some((first as u16, last as u16));
+        setup.repeat_columns = Some(if v.is_instance_of::<pyo3::types::PyString>() {
+            let text = page_setup_string(&v, context, "repeat_columns")?;
+            // Invalid strings raised ConfigurationTypeError before letter spans were accepted.
+            page_setup_columns(&text)
+                .unwrap_or_else(|| Err(format!("got '{text}'")))
+                .map_err(|e| {
+                    crate::errors::configuration_type(format!(
+                        "{context}: 'repeat_columns' expects a column range like 'A:B', {e}"
+                    ))
+                })?
+        } else {
+            let (first, last) = page_setup_span(&v, context, "repeat_columns", MAX_COLUMN_INDEX)?;
+            (first as u16, last as u16)
+        });
     }
     if let Some(v) = page_setup_value(dict, "fit_to_pages")? {
         let shape = "a (width, height) pair";

@@ -42,6 +42,7 @@ SAMPLE_VALUES: dict[str, Any] = {
     "autofilter": False,
     "tab_color": "#4472C4",
     "compression_level": 1,
+    "read_only_recommended": True,
     "startrow": 2,
     "column_widths": {0: 30},
     "row_heights": {0: 22},

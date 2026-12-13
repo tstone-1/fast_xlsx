@@ -61,9 +61,6 @@ refusal is lifted or an upstream issue is filed.
   `hide_unused_rows`. Outline groups are `row_groups` and `column_groups`.
 - [ ] Array and dynamic array formulas, and `ignore_errors` for the green error triangles.
 - [ ] Header and footer images in `page_setup` (`&G` is refused until then).
-- [ ] `read_only_recommended` as a workbook-level switch.
-- [ ] `page_setup` widenings, all additive: a paper index above 41, a single-cell or
-  whole-column `print_area`, `repeat_columns` as `'A:B'`.
 - [ ] Not possible today: workbook structure protection (the crate writes no
   `<workbookProtection>`).
 

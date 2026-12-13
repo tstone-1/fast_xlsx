@@ -1660,6 +1660,7 @@ pub(crate) struct WorkbookOptions<'a> {
     pub(crate) compression_level: Option<u8>,
     /// The document properties, already validated.
     pub(crate) properties: Option<&'a DocumentProperties>,
+    pub(crate) read_only_recommended: bool,
 }
 
 /// Apply the workbook-level options and write the archive.
@@ -1684,6 +1685,9 @@ pub(crate) fn finish_workbook(
     apply_defined_names(workbook, options.defined_names).map_err(ConvertError::Config)?;
     apply_properties(workbook, options.properties).map_err(ConvertError::Config)?;
     set_compression_level(workbook, options.compression_level);
+    if options.read_only_recommended {
+        workbook.read_only_recommended();
+    }
 
     // Serialising and compressing the archive touches no Python object, so the
     // GIL is dead weight for what measured as ~58% of a `df_to_xlsx` call.

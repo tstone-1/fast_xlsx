@@ -18,6 +18,8 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx", sheet_name="Data",
         'orientation': 'landscape',
         'paper_size': 'a4',
         'fit_to_pages': (1, 0),      # one page wide, as many pages long as needed
+        'print_area': 'A:B',
+        'repeat_columns': 'A:A',     # repeat only column A
         'repeat_rows': 0,            # the header row on every page
         'header': '&C&"Calibri,Bold"Sales report',
         'footer': '&LPrinted &D&RPage &P of &N',
@@ -30,11 +32,11 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx", sheet_name="Data",
 | Key | Value |
 |---|---|
 | `orientation` | `'portrait'` (Excel's default) or `'landscape'` |
-| `paper_size` | Excel's paper index, 0 (the printer's default) to 41, or one of the names `'letter'` (1), `'tabloid'` (3), `'legal'` (5), `'a3'` (8), `'a4'` (9), `'a5'` (11), in lowercase as written here |
+| `paper_size` | [Excel's paper index](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/7d79dcce-d8fb-43da-a189-f0e46658da62) from 0 (printer default) to 118, excluding reserved values 48 and 49, or one of the names `'letter'` (1), `'tabloid'` (3), `'legal'` (5), `'a3'` (8), `'a4'` (9), `'a5'` (11), in lowercase as written here |
 | `margins` | A dict of `left`, `right`, `top`, `bottom`, `header`, `footer` in inches (below) |
-| `print_area` | The range to print, such as `'A1:D20'` |
+| `print_area` | A cell (`'B2'`), a range (`'A1:D20'`) or whole columns (`'A:D'`) |
 | `repeat_rows` | A zero-based row, or a `(first, last)` pair (a tuple or a list), printed at the top of every page |
-| `repeat_columns` | A zero-based column, or a `(first, last)` pair (a tuple or a list), printed at the left of every page |
+| `repeat_columns` | A zero-based column, a `(first, last)` pair or a column range such as `'A:B'`, printed at the left of every page |
 | `fit_to_pages` | `(width, height)` in pages, a tuple or a list; 0 means as many as needed, so `(1, 0)` is one page wide |
 | `scale` | Print scale in percent, 10 to 400 |
 | `print_gridlines` | `True` prints the cell gridlines |

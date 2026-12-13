@@ -152,7 +152,7 @@ pub(crate) type PivotTableConfig = HashMap<String, Py<PyAny>>;
 pub(crate) struct PageSetup {
     /// `Some(true)` landscape, `Some(false)` portrait.
     pub(crate) landscape: Option<bool>,
-    /// Excel's paper index, 0 (printer default) to 41.
+    /// Excel's paper index, 0 (printer default) to 118, excluding 48 and 49.
     pub(crate) paper_size: Option<u8>,
     /// Left, right, top, bottom, header, footer in inches; `None` keeps Excel's default.
     pub(crate) margins: Option<[Option<f64>; 6]>,

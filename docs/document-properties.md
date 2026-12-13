@@ -60,6 +60,21 @@ writes nothing, as if the key were left out.
 Excel reads that pattern as the character with that code, and the writer escapes it in
 every other key but not in this one, so the address would change on the way into Excel.
 
+## Recommend opening read-only
+
+Pass `read_only_recommended=True` to `df_to_xlsx` or `dfs_to_xlsx` to have Excel suggest
+opening the workbook read-only. Readers can decline and edit the file. The option applies
+to the whole workbook and defaults to `False`. Pass it directly to the function, outside
+the `properties` dictionary.
+
+```python
+import pandas as pd
+import xlsxturbo
+
+df = pd.DataFrame({'Region': ['East', 'West'], 'Volume': [14, 23]})
+xlsxturbo.df_to_xlsx(df, "report.xlsx", read_only_recommended=True)
+```
+
 ## Custom properties
 
 Each value of `custom` is stored with the type Excel's Custom tab shows for it:

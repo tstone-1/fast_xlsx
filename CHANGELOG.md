@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `read_only_recommended=True` asks Excel to suggest opening a DataFrame export read-only.
+  Readers can still edit the workbook.
+- `page_setup` accepts a single cell or whole columns for `print_area`, column ranges
+  such as `'A:B'` for `repeat_columns`, and paper indices 42-47 and 50-118.
+
 ## [1.16.1] - 2026-12-12
 
 ### Fixed

@@ -494,6 +494,7 @@ SIGNATURE_CONVERTED = frozenset(
         "table_style",
         "table_name",
         "constant_memory",
+        "read_only_recommended",
         "autofilter",
         # No dict option is listed here any more. `row_heights` and
         # `defined_names` both were, while the PyO3 signature declared them with

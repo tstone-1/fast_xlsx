@@ -311,6 +311,12 @@ def _check_sheet_view(path: str, _factory: PathFactory) -> None:
     assert 'zoomScale="150"' in xml
 
 
+def _check_read_only_recommended(path: str, _factory: PathFactory) -> None:
+    xlsxturbo.df_to_xlsx(_base_df(), path, read_only_recommended=True)
+    with zipfile.ZipFile(path) as zf:
+        assert b'readOnlyRecommended="1"' in zf.read("xl/workbook.xml")
+
+
 def _check_properties(path: str, _factory: PathFactory) -> None:
     """The document properties must reach docProps/core.xml."""
     xlsxturbo.df_to_xlsx(_base_df(), path, properties={"title": "Coverage title"})
@@ -388,6 +394,7 @@ COVERAGE: dict[str, Callable[[str, PathFactory], None]] = {
     "page_setup": _check_page_setup,
     "sheet_view": _check_sheet_view,
     "properties": _check_properties,
+    "read_only_recommended": _check_read_only_recommended,
     "protection": _check_protection,
     "table_options": _check_table_options,
     "row_groups": _check_row_groups,
