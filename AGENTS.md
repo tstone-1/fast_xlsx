@@ -191,7 +191,8 @@ Full text: [dev-docs/python-versions.md](dev-docs/python-versions.md#a-new-cpyth
 
 ## Benchmarks
 
-- *Benchmarks are seeded, use native-fast dtypes, rotate their run order and name the machine and method* -- suites, flags and the memory column: [dev-docs/benchmarks.md](dev-docs/benchmarks.md).
+- *Cell type tracking for table totals* -- [paired release measurements](dev-docs/benchmarks.md#cell-type-tracking-for-table-totals) support keeping one writer.
+- *Benchmarks are seeded, use native-fast dtypes, rotate their run order and name the machine and method* -- suites, flags and the memory column: [dev-docs/benchmarks.md](dev-docs/benchmarks.md#benchmark-methodology).
 
 ## Documentation Sync
 

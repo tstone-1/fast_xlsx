@@ -39,9 +39,6 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 
 ## Housekeeping
 
-- [ ] Time the cell writer properly. `write_py_value_with_format` now reports what each value
-  was written as (for the total-row format). A six-run interleaved comparison of a 200,000-row
-  export showed no slowdown larger than the noise; the benchmark suite has not been run on it.
 - [ ] File the upstream findings that have no visible fault yet, once one is shown: the two
   silent sheet-state fixes, the unescaped alt texts of a table, a total label written beside a
   total function.
