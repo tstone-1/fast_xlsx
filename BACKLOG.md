@@ -5,10 +5,12 @@ feature gaps and milestones; this file holds the follow-ups behind them. The ups
 numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 `dev-docs/upstream-rust-xlsxwriter.md`.
 
-## Upstream reports to review
+## Waiting for rust_xlsxwriter
 
-- [ ] Non-ASCII sheet password fails to unprotect in Excel with the original password.
-- [ ] Excel ignores the custom maximum on a secondary bar chart value axis.
+- [ ] [#244](https://github.com/jmcnamara/rust_xlsxwriter/issues/244): recheck collapsed
+  groups at the final row or column with summaries above or left before relaxing the limit.
+- [ ] [#245](https://github.com/jmcnamara/rust_xlsxwriter/issues/245): verify secondary
+  bar chart axis scaling in the saved XML before allowing custom secondary axes.
 
 ## Features not exposed yet
 

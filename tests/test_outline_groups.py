@@ -308,6 +308,30 @@ class TestSeveralSheetsAndFrames:
 class TestRefused:
     """Groups Excel cannot show as given are refused before anything is written."""
 
+    @pytest.mark.parametrize("after", [False, True])
+    def test_collapsed_group_at_last_row(self, tmp_path: Path, after: bool) -> None:
+        """The writer reserves a trailing marker even with summaries above."""
+        path = tmp_path / "edge.xlsx"
+        with pytest.raises(xlsxturbo.ConfigurationError, match=r"last row.*writer.*marker"):
+            xlsxturbo.df_to_xlsx(
+                numbers(), path,
+                row_groups=[{"rows": "1048575:1048576", "collapsed": True}],
+                sheet_view={"summary_rows_below": after},
+            )
+        assert not path.exists()
+
+    @pytest.mark.parametrize("after", [False, True])
+    def test_collapsed_group_at_last_column(self, tmp_path: Path, after: bool) -> None:
+        """The writer reserves a trailing marker even with summaries on the left."""
+        path = tmp_path / "edge.xlsx"
+        with pytest.raises(xlsxturbo.ConfigurationError, match=r"last column.*writer.*marker"):
+            xlsxturbo.df_to_xlsx(
+                numbers(), path,
+                column_groups=[{"columns": "XFC:XFD", "collapsed": True}],
+                sheet_view={"summary_columns_right": after},
+            )
+        assert not path.exists()
+
     @pytest.mark.parametrize(
         ("groups", "message"),
         [

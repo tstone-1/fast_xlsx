@@ -45,10 +45,9 @@ before anything is written:
   it. Groups that partly overlap, or a group listed twice, are refused.
 - Groups can be nested at most seven deep.
 - Two groups of the same depth may not touch, as `'3:6'` and `'7:9'` would: Excel would
-  show them as one group. Leave a row between them, which is where the button of the
-  first one goes.
-- A collapsed group may not end on Excel's last row or column, because its button goes
-  on the row or column after it.
+  show them as one group. Leave room for a summary row or column between them.
+- A collapsed group cannot end on Excel's last row or column. The writer reserves
+  space for a marker after the group even when the button appears above or to the left.
 
 ```python
 xlsxturbo.df_to_xlsx(df, "bad.xlsx", row_groups=['2:4', '5:7'])

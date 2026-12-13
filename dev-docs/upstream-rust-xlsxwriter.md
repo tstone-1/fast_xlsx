@@ -560,6 +560,8 @@ Replacing a reference across the entire XML also moved a data cell and caused a 
   D1 with only columns frozen. Keep the two origin checks.
 - A sheet protected directly by the crate with `Täst` stayed protected after Excel tried
   the same password. ASCII worked, as did protecting and unprotecting in Excel with `Täst`.
+  `Worksheet::protect_with_password` explicitly supports ASCII only. Keep the validation.
+  This is outside the documented input range, so no upstream bug report is needed.
 - All ten built-in text properties survived an Excel save at 256 and 32768 characters,
   and custom values at 256, 1024, 32767 and 32768. A separate cell confirmed the save.
   Custom names were not tested. Uppercase `_X0041_` stayed literal in `hyperlink_base`.
@@ -567,10 +569,16 @@ Replacing a reference across the entire XML also moved a data cell and caused a 
   `@a@b`, `a@b` and `@When` beside `When`. Excel added the apostrophe escape itself.
   Wide columns showed the date maximum as `2025-03-07 00:00:00` and the sum as `$30.00`.
   A narrow date column and a number indented 250 at width 100 showed hashes.
-- With series [3, 4, 7] and [300, 400, 700] on separate axes, the secondary bar
+- [#245](https://github.com/jmcnamara/rust_xlsxwriter/issues/245): With series [3, 4, 7] and [300, 400, 700] on separate axes, the secondary bar
   value axis had the x2 title but maximum 800, the automatic result, despite x2 maximum
   1200 and y2 maximum 1400. A column chart showed the y2 title and 1400. Keep
   `secondary_axis=True` available for bars but refuse custom secondary axes.
+  In the chart XML the secondary `valAx` lacks a maximum and the hidden `catAx`
+  carries 1400. A second probe set min, max and log base on both horizontal axes.
+  The primary value axis kept all three and the secondary dropped all three.
+  `initialize_bar_chart` types x2 as Category. The axis swap moves the title,
+  but `write_scaling` still checks the original type. Python XlsxWriter 3.3.1
+  wrote SecondY and 1400 together on the secondary value axis.
 - Actual F2 and Enter keystrokes converted `=1+1`, `001` and `TRUE` to a formula returning
   2, the number 1 and a Boolean. With `quote_prefix=True` all three stayed text.
 
@@ -602,6 +610,15 @@ For rows 9:10 with the summary above, both export modes now mark row 8 as Excel 
 and also mark row 11. For columns C:D with the summary left the writer marks B and E.
 `tests/test_outline_groups.py` compares the rows with Excel's fixture and accounts for
 the extra trailing marker explicitly.
+
+The extra marker also causes a boundary error in 0.106.0, filed separately as
+[#244](https://github.com/jmcnamara/rust_xlsxwriter/issues/244) after #231. On fresh worksheets,
+`group_symbols_above(true)` followed by `group_rows_collapsed(1048574, 1048575)`
+returns `RowColumnLimitError`. So does `group_symbols_to_left(true)` followed by
+`group_columns_collapsed(16382, 16383)`. Both calls succeed one position earlier.
+The writer marks `last + 1` before checking the summary side. Keep the final-cell
+restriction until the writer can omit that marker for these summary positions.
+No visible Excel defect was observed for the extra marker inside the grid.
 
 ## Chart titles and combined scatter charts
 
