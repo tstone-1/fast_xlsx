@@ -1,7 +1,7 @@
 //! The `table_options` option: the settings of the Excel table `table_style` writes.
 
 use super::CellWriteSpan;
-use crate::types::{whole_formula, TableColumnTotal, TableOptions, TotalFunction};
+use crate::types::{TableColumnTotal, TableOptions, TotalFunction};
 use rust_xlsxwriter::{Formula, Table, TableColumn, TableFunction};
 
 /// Apply the table-wide keys of a validated `table_options` to a table.
@@ -57,9 +57,7 @@ pub(crate) fn apply_column_total(column: TableColumn, total: &TableColumnTotal) 
             TotalFunction::Sum => TableFunction::Sum,
             TotalFunction::StdDev => TableFunction::StdDev,
             TotalFunction::Var => TableFunction::Var,
-            TotalFunction::Custom(text) => {
-                TableFunction::Custom(Formula::new(whole_formula(text).as_ref()))
-            }
+            TotalFunction::Custom(text) => TableFunction::Custom(Formula::new(text.as_str())),
         }),
         None => column,
     }

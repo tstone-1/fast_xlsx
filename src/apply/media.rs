@@ -210,10 +210,8 @@ fn image_data(view: &OptionMap<'_, '_>) -> Result<Vec<u8>, String> {
 
 /// How a `fit_to_cell` image is scaled into its cell.
 ///
-/// rust_xlsxwriter's centred variant (`insert_image_fit_to_cell_centered`)
-/// is not offered: in a zero-height row it subtracts the image height from 0
-/// in `u32`, and the release build anchors the image at row 107374184, past
-/// Excel's last row.
+/// When adding centred placement, test a zero-height row. Before 0.106.0
+/// the writer underflowed there and anchored the image past Excel's last row.
 #[derive(Clone, Copy)]
 enum FitToCell {
     Stretch,

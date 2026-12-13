@@ -234,6 +234,18 @@ ACCEPTED: dict[str, tuple[dict[str, Any], dict[str, Any], str, list[str]]] = {
             '<a:srgbClr val="808080"/>',
         ],
     ),
+    "trendline_order_six": (
+        series_chart("line", trendline={"type": "polynomial", "order": 6}),
+        series_chart("line"),
+        CHART,
+        ['<c:order val="6"/>'],
+    ),
+    "trendline_period_255": (
+        series_chart("line", values_range="Sheet1!$B$2:$B$257", trendline={"type": "moving_average", "period": 255}),
+        series_chart("line", values_range="Sheet1!$B$2:$B$257"),
+        CHART,
+        ['<c:period val="255"/>'],
+    ),
     "trendline_moving_average": (
         series_chart("column", trendline={"type": "moving_average", "period": 2}),
         series_chart("column"),
@@ -904,16 +916,20 @@ REFUSED: dict[str, tuple[dict[str, Any], str]] = {
         r"charts\['F2'\]: series item 0: 'trendline': a 'polynomial' trendline needs 'order'",
     ),
     "trendline_order_range": (
-        series_chart("line", trendline={"type": "polynomial", "order": 6}),
-        r"charts\['F2'\]: series item 0: 'trendline': 'order' must be in the range 2-5, got 6",
+        series_chart("line", trendline={"type": "polynomial", "order": 7}),
+        r"charts\['F2'\]: series item 0: 'trendline': 'order' must be in the range 2-6, got 7",
     ),
     "trendline_order_on_linear": (
         series_chart("line", trendline={"type": "linear", "order": 2}),
         r"charts\['F2'\]: series item 0: 'trendline': 'order' applies only to a 'polynomial' trendline",
     ),
-    "trendline_period_range": (
+    "trendline_period_equal_to_points": (
         series_chart("line", trendline={"type": "moving_average", "period": 4}),
-        r"charts\['F2'\]: series item 0: 'trendline': 'period' must be in the range 2-3, got 4",
+        r"'period' must be less than the number of data points \(4\), got 4",
+    ),
+    "trendline_period_range": (
+        series_chart("line", trendline={"type": "moving_average", "period": 256}),
+        r"charts\['F2'\]: series item 0: 'trendline': 'period' must be in the range 2-255, got 256",
     ),
     "trendline_period_on_power": (
         series_chart("line", trendline={"type": "power", "period": 2}),

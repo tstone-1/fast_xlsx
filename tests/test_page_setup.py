@@ -78,6 +78,8 @@ ACCEPTED: list[tuple[str, Any, str, str]] = [
     ("column_breaks", (1,), SHEET, '<colBreaks count="1" manualBreakCount="1"><brk id="1" max="1048575"'),
     ("header", "&CPage &[Page] of &N", SHEET, "<oddHeader>&amp;CPage &amp;P of &amp;N</oddHeader>"),
     ("footer", "&LCuriouser && Curiouser", SHEET, "<oddFooter>&amp;LCuriouser &amp;&amp; Curiouser</oddFooter>"),
+    ("header", "&C&&[Page]", SHEET, "<oddHeader>&amp;C&amp;&amp;[Page]</oddHeader>"),
+    ("footer", "&L&&[Picture]", SHEET, "<oddFooter>&amp;L&amp;&amp;[Picture]</oddFooter>"),
     # An escaped ampersand, then a real code: '&&' and '&P'.
     ("footer", "&L&&&[Page]", SHEET, "<oddFooter>&amp;L&amp;&amp;&amp;P</oddFooter>"),
     ("header", "&C&&[Pag]&&[page]", SHEET, "<oddHeader>&amp;C&amp;&amp;[Pag]&amp;&amp;[page]</oddHeader>"),
@@ -353,15 +355,7 @@ REFUSED: list[tuple[Any, type[Exception], str]] = [
     ({"footer": "&C&[Picture]"}, xlsxturbo.ConfigurationError, r"'footer' contains a picture code"),
     ({"header": 5}, xlsxturbo.ConfigurationTypeError, r"'header' must be a string, got int"),
     ({"footer": 5.0}, xlsxturbo.ConfigurationTypeError, r"'footer' must be a string, got float"),
-    (
-        {"header": "&C&&[Page]"},
-        xlsxturbo.ConfigurationError,
-        r"'header' contains '&&\[Page\]', an escaped ampersand followed by the text '\[Page\]', and the "
-        r"writer cannot keep that text literal: it writes the code '&P' instead",
-    ),
-    ({"footer": "&L&&[Picture]"}, xlsxturbo.ConfigurationError, r"'footer' contains '&&\[Picture\]'.*'&G'"),
-    ({"footer": "&&&&[Pages]"}, xlsxturbo.ConfigurationError, r"'footer' contains '&&\[Pages\]'.*'&N'"),
-    ({"header": "x&&[Tab]"}, xlsxturbo.ConfigurationError, r"'header' contains '&&\[Tab\]'"),
+    ({"header": "x" * 248 + "&&[Page]"}, xlsxturbo.ConfigurationError, r"'header' is 256 characters long"),
     ({"scale": 50, "fit_to_pages": (1, 0)}, xlsxturbo.ConfigurationError, r"'scale' and 'fit_to_pages' are both set"),
     (
         {"fit_to_pages": (1, 0), "row_breaks": [3]},

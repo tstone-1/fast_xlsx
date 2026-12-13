@@ -99,10 +99,8 @@ Excel allows 255 characters, counted with the long codes in their short form, so
 `&[Page]` counts as two. A longer text is refused. Pictures in a header or footer (`&G`)
 are not supported, and a text that contains the code is refused.
 
-The writer turns a long code into its short form even after an escaped `&&`, so
-`'&&[Page]'` would print "&P" instead of "&[Page]". The writer cannot keep that text
-literal, so a header or footer with `&&` directly before a long code name in brackets is
-refused. `'&&&[Page]'`, a literal `&` followed by the page number, is accepted.
+Use `'&&[Page]'` to print the literal text "&[Page]" or `'&&&[Page]'` to print
+an ampersand followed by the page number. Escaped codes count at their full length.
 
 ## Combinations that are refused
 

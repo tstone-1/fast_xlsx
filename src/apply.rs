@@ -22,11 +22,13 @@ mod tables;
 mod validations;
 
 pub(crate) use annotations::{apply_comments, apply_hyperlinks, apply_merged_ranges};
-pub(crate) use cells::{apply_cells, cell_writes, table_headers, CellWriteSpan};
+pub(crate) use cells::{
+    apply_cells, cell_writes, check_array_writes, table_headers, CellWriteSpan,
+};
 pub(crate) use charts::apply_charts;
 pub(crate) use conditional_formats::apply_conditional_formats;
 pub(crate) use dimensions::{apply_column_widths, apply_column_widths_with_autofit_cap};
-pub(crate) use formulas::apply_formula_columns;
+pub(crate) use formulas::{apply_array_formulas, apply_formula_columns};
 pub(crate) use media::{apply_checkboxes, apply_images, apply_textboxes};
 pub(crate) use outline::{apply_column_groups, apply_row_groups};
 pub(crate) use page_setup::apply_page_setup;

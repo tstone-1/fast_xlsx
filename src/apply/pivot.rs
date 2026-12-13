@@ -528,6 +528,17 @@ pub(crate) fn plan_pivot_tables(
                     frame.range_text()
                 ));
             }
+            if let Some(array) = writes.iter().find(|w| {
+                w.is_array()
+                    && w.sheet.to_lowercase() == folded_target
+                    && (w.first_row..=w.last_row).contains(&location.row)
+                    && (w.first_col..=w.last_col).contains(&location.col)
+            }) {
+                return Err(format!(
+                    "{context}: pivot anchor {cell} overlaps {}",
+                    array.option
+                ));
+            }
             let anchor = (folded_target, location.row, location.col);
             if let Some(previous) = anchors.insert(anchor, context.clone()) {
                 return Err(format!(

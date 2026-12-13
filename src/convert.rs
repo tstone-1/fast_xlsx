@@ -1,8 +1,8 @@
 //! Core conversion functions for CSV and DataFrame to XLSX
 
 use crate::apply::{
-    apply_cells, apply_charts, apply_checkboxes, apply_column_groups, apply_column_total,
-    apply_column_widths, apply_column_widths_with_autofit_cap, apply_comments,
+    apply_array_formulas, apply_cells, apply_charts, apply_checkboxes, apply_column_groups,
+    apply_column_total, apply_column_widths, apply_column_widths_with_autofit_cap, apply_comments,
     apply_conditional_formats, apply_formula_columns, apply_hyperlinks, apply_ignore_errors,
     apply_images, apply_merged_ranges, apply_page_setup, apply_protection, apply_rich_text,
     apply_row_groups, apply_sheet_view, apply_sparklines, apply_table_options, apply_textboxes,
@@ -1050,6 +1050,23 @@ pub(crate) fn write_frame(
         table_options.map(|options| (options, column_totals.as_slice())),
     )?;
 
+    // Array formulas are written after every frame. Reserve the actual frame
+    // width, including calculated columns, even for an array from another entry.
+    if row_idx > config.startrow {
+        if let Some(array) = sheet_writes.iter().find(|w| {
+            w.is_array()
+                && w.first_row < row_idx
+                && w.last_row >= config.startrow
+                && w.first_col < total_cols
+        }) {
+            return Err(format!(
+                "{} overlaps the frame on sheet '{sheet_name}' starting at row {}",
+                array.option,
+                config.startrow + 1
+            ));
+        }
+    }
+
     // The table writes each total cell without a format. A total in the unit
     // of its column takes the format the column's values carry, or a total of
     // dates shows a serial number. Set on the cell the table wrote, after it,
@@ -1255,6 +1272,14 @@ pub(crate) fn start_sheet(
         if let Some(hide) = view.hide_unused_rows {
             worksheet.hide_unused_rows(hide);
         }
+        // Set the summary side before grouping. A streamed summary row
+        // cannot gain its collapsed marker once the next row is written.
+        if let Some(below) = view.summary_rows_below {
+            worksheet.group_symbols_above(!below);
+        }
+        if let Some(right) = view.summary_columns_right {
+            worksheet.group_symbols_to_left(!right);
+        }
         for &(first, last) in &view.hidden_rows {
             for row in first..=last {
                 worksheet
@@ -1297,9 +1322,13 @@ pub(crate) fn write_configured_sheet(
     } else {
         Vec::new()
     };
-    // Every cell write of the sheet, for the total row; only a total row reads it.
-    let sheet_writes = if opts.table_options.is_some_and(TableOptions::has_total_row) {
-        cell_writes(sheet_name, &opts)
+    let sheet_writes = if !config.constant_memory
+        && (opts.table_options.is_some_and(TableOptions::has_total_row)
+            || opts.array_formulas.is_some_and(|m| !m.is_empty()))
+    {
+        let writes = cell_writes(sheet_name, &opts);
+        crate::apply::check_array_writes(&writes).map_err(ConvertError::Config)?;
+        writes
     } else {
         Vec::new()
     };
@@ -1584,7 +1613,7 @@ pub(crate) fn finish_sheet(
 
 /// Apply one entry's options that are addressed by cell reference: merged
 /// ranges, hyperlinks, comments, rich text, images, checkboxes, textboxes,
-/// charts, sparklines and, last, `cells`.
+/// charts, sparklines, array formulas and, last, `cells`.
 ///
 /// Runs after every frame on the sheet is written, so that a `cells` entry can
 /// overwrite data of any frame. All of them are skipped in constant_memory
@@ -1660,6 +1689,10 @@ pub(crate) fn apply_cell_options(
         if !sparklines.is_empty() {
             apply_sparklines(py, worksheet, sparklines)?;
         }
+    }
+
+    if let Some(arrays) = opts.array_formulas {
+        apply_array_formulas(worksheet, arrays)?;
     }
 
     // Apply cells (arbitrary cell writes, after all DataFrame data)
@@ -1886,6 +1919,7 @@ mod constant_memory_tests {
         const EXPECTED_SKIPPED: &[&str] = &[
             "conditional_formats",
             "formula_columns",
+            "array_formulas",
             "merged_ranges",
             "hyperlinks",
             "comments",

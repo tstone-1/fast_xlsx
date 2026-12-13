@@ -258,6 +258,7 @@ REQUIRED_FIELDS: dict[str, tuple[str, dict[str, object]]] = {
     "ConditionalFormat": ("type", {"conditional_formats": {"Score": {}}}),
     "ChartOptions": ("type", {"charts": {"D2": {}}}),
     "SparklineOptions": ("range", {"sparklines": {"D2": {}}}),
+    "ArrayFormulaOptions": ("formula", {"array_formulas": {"D1": {"dynamic": True}}}),
     "CellValueOptions": ("value", {"cells": {"D1": {}}}),
     "PivotValueField": ("field", {"pivot_tables": {"Pivot!A3": {"values": [{}]}}}),
     "UnprotectedRange": ("range", {"protection": {"unprotected_ranges": [{"name": "Inputs"}]}}),

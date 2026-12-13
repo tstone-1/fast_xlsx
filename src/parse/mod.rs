@@ -10,8 +10,8 @@ mod tables;
 mod values;
 
 pub(crate) use cell_refs::{
-    looks_like_cell_reference, parse_anchored_cell_ref, parse_anchored_range, parse_cell_range,
-    parse_cell_ref, MAX_COLUMN_1BASED, MAX_ROW_1BASED,
+    check_disjoint_ranges, looks_like_cell_reference, parse_anchored_cell_ref,
+    parse_anchored_range, parse_cell_range, parse_cell_ref, MAX_COLUMN_1BASED, MAX_ROW_1BASED,
 };
 pub(crate) use civil::{
     is_excel_date_serial, naive_date_to_excel, naive_datetime_to_excel, NaiveDate, NaiveDateTime,

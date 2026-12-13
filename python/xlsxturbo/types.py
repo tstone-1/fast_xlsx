@@ -47,6 +47,7 @@ from typing import Literal, Protocol, TypedDict
 # helper would have needed another exclusion. That test now compares against
 # this list.
 __all__ = [
+    "ArrayFormulaOptions",
     "BinaryWriter",
     "CellValueOptions",
     "ChartAxisOptions",
@@ -727,8 +728,8 @@ class _ChartTrendlineRequired(TypedDict):
 class ChartTrendlineOptions(_ChartTrendlineRequired, total=False):
     """Trendline of a series. 'type' is required."""
 
-    order: int  # Polynomial only, 2-5 (required for it)
-    period: int  # Moving average only, 2-3 (required for it)
+    order: int  # Polynomial only, 2-6 (required for it)
+    period: int  # Moving average only, 2-255 and below the point count (required for it)
     name: str  # Legend name of the trendline
     forward: float  # Extend forward by this many periods (not for moving average)
     backward: float  # Extend backward by this many periods (not for moving average)
@@ -1034,6 +1035,18 @@ class SparklineOptions(_SparklineRequired, total=False):
     show_empty_cells_as: Literal["gaps", "zero", "connected"]  # As the chart key; default 'gaps'
 
 
+class _ArrayFormulaRequired(TypedDict):
+    """The expression to evaluate at the top left of an array."""
+
+    formula: str
+
+
+class ArrayFormulaOptions(_ArrayFormulaRequired, total=False):
+    """An Excel array formula beginning with '=' and an optional spill flag."""
+
+    dynamic: bool  # Force dynamic array metadata even for ordinary expressions.
+
+
 class _CellValueRequired(TypedDict):
     """Required field of :class:`CellValueOptions`; see there for the full shape.
 
@@ -1241,9 +1254,8 @@ class DocumentProperties(TypedDict, total=False):
     characters except a tab and a line feed, no U+FFFE or U+FFFF and no lone
     surrogate. Datetimes must carry a time zone: they are stored in UTC, to the
     second (microseconds are dropped), within the years 1900 to 9999; ``pd.NaT``
-    is refused. A custom float is written in full without an exponent and is
-    refused if that takes more than 22 characters (``1e22``, ``1e-21``), since
-    Excel does not open such a workbook. numpy scalars are taken as custom values.
+    is refused. A finite custom float is written with up to 15 significant
+    digits. numpy scalars are taken as custom values.
     """
 
     title: str
@@ -1255,7 +1267,7 @@ class DocumentProperties(TypedDict, total=False):
     keywords: str
     comments: str
     status: str  # Such as 'Draft' or 'Final'
-    hyperlink_base: str  # Base address for relative hyperlinks; no '_x' + four hex digits + '_'
+    hyperlink_base: str  # Base address for relative hyperlinks
     created: datetime  # Timezone-aware; fixes the creation and modification time
     # Name -> value; int within -2147483648 to 2147483647; float written with at most 22
     # characters; str not empty; datetime timezone-aware
@@ -1300,7 +1312,7 @@ class SheetOptions(TypedDict, total=False):
     """Per-sheet options for dfs_to_xlsx. All fields are optional.
 
     For the dict/list-valued options below (column_widths, header_format,
-    column_formats, conditional_formats, formula_columns, merged_ranges,
+    column_formats, conditional_formats, formula_columns, array_formulas, merged_ranges,
     hyperlinks, comments, validations, rich_text, images, checkboxes,
     textboxes, charts, sparklines, pivot_tables, cells, page_setup,
     sheet_view, protection, table_options, row_groups, column_groups, ignore_errors): passing an explicitly
@@ -1333,6 +1345,7 @@ class SheetOptions(TypedDict, total=False):
     header_format: HeaderFormat | None
     column_formats: Mapping[str, ColumnFormat] | None  # Pattern -> format ('prefix*', '*suffix', '*contains*', exact)
     conditional_formats: Mapping[str, ConditionalFormat | Sequence[ConditionalFormat]] | None  # Column -> config
+    array_formulas: Mapping[str, str | ArrayFormulaOptions] | None
     formula_columns: Mapping[str, str] | None  # Column name -> Excel formula template with {row} placeholder
     merged_ranges: Sequence[tuple[str, str] | tuple[str, str, HeaderFormat]] | None  # (range, text[, format])
     hyperlinks: Sequence[tuple[str, str] | tuple[str, str, str] | HyperlinkOptions] | None  # Tuples or dicts

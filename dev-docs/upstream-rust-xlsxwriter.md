@@ -326,7 +326,7 @@ both generalise. A COM "refused" is not yet a repair prompt, which is why
 control in two things proves nothing about either: three of the first cases needed a second
 control before the claim held.
 
-**Open since 2026-12-06, filed against 0.105.0, each with a workaround here that goes when the fix is released:**
+**Historical findings against 0.105.0. See [0.106.0](#rust_xlsxwriter-01060) for the current checks.**
 
 - **#232, `insert_chart()` refuses `Polynomial(6)` and `MovingAverage(4)`**, although the crate documents 2-6 and 2-4 (`(2..6)` and `(2..4)` in `Chart::validate()`). `src/apply/charts/series.rs` caps a trendline `order` at 5 and `period` at 3. After the fix, raise both caps by one, with the docs page and `types.py` comments. Fixed on `main` on 2026-12-06 (commit a169f87, not released yet): a moving-average period is 2-255 there, and the crate also refuses a period of the series length or more when it knows the length, because Excel then shows no trendline. When the caps are lifted, add that length check here too: xlsxturbo always knows the row count.
 - **#233, `Formula::new()` strips a trailing `}` from every formula**, so `={1,2,3}` is written as `{1,2,3` and Excel shows its repair prompt. `formula_columns` had written such a template broken since 0.9.0. `types::whole_formula` appends a second `}` for the writer to strip, in formula columns, validation formulas and conditional-format formulas. `TestFormulaEndingInAnArrayConstant` pins the written text, so it fails with a doubled brace once the writer is fixed; delete the function then.
@@ -522,7 +522,32 @@ nothing. The release adds the variant `XlsxError::CustomUiError`; both matches o
 user through the crate's own message. Reconsider only if xlsxturbo ever writes VBA
 projects.
 
+## rust_xlsxwriter 0.106.0
+
+The [published diff](https://github.com/jmcnamara/rust_xlsxwriter/compare/v0.105.0...v0.106.0)
+was checked against both crate archives on 2026-12-13. The registry checksum of 0.106.0 is
+`aaa3476bc9f6fa85789163b4f7ee65b25c984aa1d5f5db19a48371c8fa72174f`.
+The original manifest and packaged sources match tag `v0.106.0` at
+`bef76c7f2974fda473b12aa07ea17394f4b12000`. The 18 commits were unsigned.
+No build script, dependency, feature or `utility::check_name` change.
+
+- #232: order 2-6 and period 2-255. Check the point count for plain ranges.
+  Multi-area and structured formula references have no known length here.
+- #233: pass formulas straight through, including fixed and dynamic arrays.
+  Keep Excel's separate validation and conditional format restrictions.
+- #235: icon count validation remains local for context. #237: count escaped
+  long codes at full length and shorten only unescaped ones.
+- #238: `set_first_tab(true)` now unhides a sheet. Keep refusing contradictory
+  visibility and first-tab requests so neither option is silently lost.
+- #239 and #240: finite custom floats use up to 15 significant digits and
+  exponent notation. Literal escapes in hyperlink bases are now protected.
+- #231 and #241: see the outline comparison below.
+
 ## The check of #232-#239 against `main` (2026-12-08)
+
+The [0.106.0 changelog](https://github.com/jmcnamara/rust_xlsxwriter/blob/v0.106.0/CHANGELOG.md)
+lists #231 through #243 as fixed. The release was published on 2026-12-13. The checks
+below describe 0.105.0 and upstream development commits.
 
 The issues: #233 (trailing `}` stripped), #234 (image underflow), #235 (`{num_rules}`), #236 (`useFirstPageNumber`), #237 (`&&P`), #238 (hidden first tab), #239 (`vt:r8`). Each has a cap, refusal or workaround here (`types::whole_formula` for #233) that goes with the fix; only the #233 and #239 pin tests go red against 3f11e68.
 
@@ -538,14 +563,23 @@ Measured 2026-12-11; neither changes what Excel shows.
 `row_groups` and `column_groups` call `group_rows`, `group_rows_collapsed`, `group_columns` and `group_columns_collapsed` of rust_xlsxwriter 0.105.0. Their output was compared with workbooks Excel 16.0.20625 wrote for the same groups (`tests/excel_native/outline_*.xlsx`). Two differences come from the crate: the first is filed as #241, the second was already fixed on `main`.
 
 - **No `outlineLevelRow` / `outlineLevelCol` for groups one level deep.** `set_grouped_row` and `set_grouped_column` raise the sheet's recorded maximum level only in the branch for a row or column that already had settings; a fresh one gets level 1 without it. So a sheet whose deepest group is one level deep has no `outlineLevelRow="1"` in `<sheetFormatPr>` (`outlineLevelCol` the same), where Excel writes it. Two levels or more are recorded correctly, because every level-2 row passes the other branch. Excel 16.0.20625 draws the level buttons and collapses and expands the groups the same either way (screenshot and COM, 2026-12-11).
-- **The collapsed marker ignores the summary position.** `group_rows_collapsed` always sets `collapsed="1"` on the row after the group. With `group_symbols_above(true)` (`summary_rows_below=False`) Excel puts it on the row before the group. Excel draws the `+` on the row above anyway and ignores the stray marker, also when that row is the summary row of an open group below (measured with groups 9:10 collapsed and 12:14 open). Columns have the same code path with `group_symbols_to_left`, not measured. Fixed on `main` in 52fd572 (2026-12-06), not released: it adds the marker on the row before the group and keeps the one after it; the pin test goes red with the release that has it.
+- **The collapsed marker ignores the summary position.** `group_rows_collapsed` always sets `collapsed="1"` on the row after the group. With `group_symbols_above(true)` (`summary_rows_below=False`) Excel puts it on the row before the group. Excel draws the `+` on the row above anyway and ignores the stray marker, also when that row is the summary row of an open group below (measured with groups 9:10 collapsed and 12:14 open). Columns have the same code path with `group_symbols_to_left`, not measured. Fixed in 52fd572 (2026-12-06), released in 0.106.0: it adds the marker on the row before the group and keeps the one after it; the pin test goes red with the release that has it.
 
-No workaround: the crate has no public call that sets a row's collapsed marker, and the only call that creates a column entry, `set_column_width`, either overwrites a width xlsxturbo set or stops `autofit()` from narrowing that column (`store_column_width` keeps a user width unless the autofit width is larger). `TestCrateDefects` in `tests/test_outline_groups.py` pins both; when one fails, the crate was fixed: compare with the fixture again and delete the pin.
+In 0.106.0 the one-level maxima match Excel. Set the summary side before grouping
+in `start_sheet`, since `group_symbols_above` cannot update rows already flushed to disk.
+For rows 9:10 with the summary above, both export modes now mark row 8 as Excel does
+and also mark row 11. For columns C:D with the summary left the writer marks B and E.
+`tests/test_outline_groups.py` compares the rows with Excel's fixture and accounts for
+the extra trailing marker explicitly.
 
 ## Chart titles and combined scatter charts
 
 Reproduced with rust_xlsxwriter 0.105.0 and af9a3ff in standalone Rust programs.
-Keep these checks in `src/apply/charts/mod.rs` until the corresponding behavior is verified on a released version.
+With 0.106.0 the column conversion saturates and the chart parser rejects malformed
+coordinates. Keep the explicit errors for invalid sheet references and the child
+chart validation for option context. The debug-only arithmetic check is gone.
+`combined_scatter_checks_x_values_and_preserves_literal_titles` exercises both
+profiles through the writer, including the saved title text and X formulas.
 
 - [#242](https://github.com/jmcnamara/rust_xlsxwriter/issues/242) - `ChartRange::new_from_string` slices a lone sheet quote in `'!A1` and panics.
   In release builds `Sheet1!A0`, `Sheet1!A4294967297` and `Sheet1!CRXQ1` all link to A1.

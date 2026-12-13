@@ -125,7 +125,7 @@
         "rows 9:10": {"excel": "hidden=\"1\" outlineLevel=\"2\"", "xlsxturbo": "{'rows': '9:10', 'collapsed': True} inside '8:12': the same"},
         "row 11": {"excel": "outlineLevel=\"1\" collapsed=\"1\": the button row below the collapsed group", "xlsxturbo": "the same"},
         "rows 7, 13": {"excel": "no outline attributes", "xlsxturbo": "the same"},
-        "sheetFormatPr": {"excel": "outlineLevelRow=\"2\", the deepest level", "xlsxturbo": "the same here; a sheet whose groups are one level deep gets no outlineLevelRow (a rust_xlsxwriter defect, no visible effect in Excel)"}
+        "sheetFormatPr": {"excel": "outlineLevelRow=\"2\", the deepest level", "xlsxturbo": "the same"}
       }
     },
     {
@@ -137,7 +137,7 @@
       ],
       "cells": {
         "sheetPr": {"excel": "<outlinePr summaryBelow=\"0\"/>", "xlsxturbo": "sheet_view={'summary_rows_below': False}: the same element"},
-        "row 8": {"excel": "outlineLevel=\"1\" collapsed=\"1\": the button row is now above the group", "xlsxturbo": "outlineLevel=\"1\" without collapsed (a rust_xlsxwriter defect: it always marks the row below)"},
+        "row 8": {"excel": "outlineLevel=\"1\" collapsed=\"1\": the button row is now above the group", "xlsxturbo": "the same"},
         "row 11": {"excel": "outlineLevel=\"1\"", "xlsxturbo": "outlineLevel=\"1\" collapsed=\"1\"; Excel still draws + on row 8 and - on the summary row of a group below"},
         "rows 9:10": {"excel": "hidden=\"1\" outlineLevel=\"2\"", "xlsxturbo": "the same"}
       }
@@ -152,7 +152,7 @@
       ],
       "cells": {
         "cols": {"excel": "<col min=\"3\" max=\"4\" width=\"0\" hidden=\"1\" customWidth=\"1\" outlineLevel=\"1\"/><col min=\"5\" max=\"5\" width=\"9.140625\" collapsed=\"1\"/><col min=\"6\" max=\"7\" width=\"9.140625\" outlineLevel=\"1\"/>", "xlsxturbo": "column_groups=[{'columns': 'C:D', 'collapsed': True}, 'F:G']: byte-identical <cols>, in both export modes"},
-        "sheetFormatPr": {"excel": "outlineLevelCol=\"1\"", "xlsxturbo": "no outlineLevelCol (the rust_xlsxwriter defect of outline_rows.xlsx, for columns)"}
+        "sheetFormatPr": {"excel": "outlineLevelCol=\"1\"", "xlsxturbo": "the same"}
       }
     }
   ]

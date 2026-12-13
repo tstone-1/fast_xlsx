@@ -56,10 +56,6 @@ tab and a line feed (`'\n'`) are allowed. A string holding a lone surrogate (hal
 UTF-16 pair, such as `'\ud800'`) cannot be encoded and is refused too. An empty string
 writes nothing, as if the key were left out.
 
-`hyperlink_base` may not hold `_x` followed by four hex digits and `_`, such as `_x0041_`.
-Excel reads that pattern as the character with that code, and the writer escapes it in
-every other key but not in this one, so the address would change on the way into Excel.
-
 ## Recommend opening read-only
 
 Pass `read_only_recommended=True` to `df_to_xlsx` or `dfs_to_xlsx` to have Excel suggest
@@ -83,18 +79,15 @@ Each value of `custom` is stored with the type Excel's Custom tab shows for it:
 |---|---|
 | `str` (not empty) | Text |
 | `int` from -2147483648 to 2147483647 | Number |
-| `float` (finite, written with at most 22 characters; see below) | Number |
+| `float` (finite) | Number |
 | `bool` | Yes or no |
 | `datetime` with a time zone | Date |
 
 A whole number outside that range is refused; pass it as a `float` or a `str`.
 
-A `float` is written in full, without an exponent: `1e21` is written as a 1 and 21 zeros,
-`1e-20` as `0.` and 19 zeros and a 1. Excel does not open a workbook in which such a number
-is written with more than 22 characters, the sign and the decimal point included, so a
-float that would be written longer is refused: `1e21`, `-1e20`, `1e-20` and
-`0.00012345678901234567` are accepted, `1e22`, `-1e21`, `1e-21` and
-`0.000012345678901234567` are refused. Round such a number, or pass it as a `str`.
+A custom `float` is written with up to 15 significant digits. For example,
+`0.12345678901234568` becomes `0.123456789012346` and `1e22` is written as `1E+22`.
+Pass a string if you need to preserve the exact digits.
 
 numpy scalars are taken as the other options take them: a numpy integer as an `int`, with
 the same range, a `numpy.bool_` as a `bool`, and a numpy float as a `float`. A `date`

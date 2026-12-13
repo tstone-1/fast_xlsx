@@ -77,6 +77,7 @@ Available per-sheet options:
 - `header_format` (dict): Header cell styling
 - `column_formats` (dict): Column formatting with pattern matching
 - `conditional_formats` (dict): Conditional formatting (color scales, data bars, icons)
+- `array_formulas` (dict) maps output ranges or spill anchors to [array formulas](formulas.md#array-formulas).
 - `formula_columns` (dict): Calculated columns with Excel formulas (column name -> formula template)
 - `merged_ranges` (list): List of (range, text) or (range, text, format) tuples to merge cells
 - `hyperlinks` (list): List of (cell, url) or (cell, url, display_text) tuples to add clickable links
@@ -141,7 +142,7 @@ Which entry an option belongs to depends on what the option describes:
 |---|---|---|
 | The frame | `header`, `table_style`, `table_name`, `table_options`, `autofilter`, `startrow`, `header_format`, `column_formats`, `conditional_formats`, `formula_columns`, `validations` | Each entry has its own. A keyword argument is the default for every frame |
 | The whole sheet | `autofit`, `freeze_panes`, `tab_color`, `column_widths`, `row_heights`, `page_setup`, `sheet_view`, `protection`, `row_groups`, `column_groups`, `ignore_errors` | The first entry for the sheet sets them. A later entry that sets one raises `ConfigurationError` |
-| A cell reference | `cells`, `merged_ranges`, `hyperlinks`, `comments`, `rich_text`, `images`, `checkboxes`, `textboxes`, `charts`, `sparklines`, `pivot_tables` | Each entry applies what its own options dict gives. A keyword argument is applied once per sheet |
+| A cell reference | `array_formulas`, `cells`, `merged_ranges`, `hyperlinks`, `comments`, `rich_text`, `images`, `checkboxes`, `textboxes`, `charts`, `sparklines`, `pivot_tables` | Each entry applies what its own options dict gives. A keyword argument is applied once per sheet |
 
 - `autofit` fits each column to the longest content of all frames on the sheet.
   `freeze_panes=True` freezes below the header of the first entry.

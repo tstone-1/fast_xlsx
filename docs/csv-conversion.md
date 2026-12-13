@@ -37,7 +37,7 @@ The workbook retains populated cells in memory until the save.
 
 ## Formula Injection
 
-CSV fields and DataFrame strings never become formulas automatically. CSV type detection still converts signed numbers such as `+42` to numbers and non-finite values such as `+Inf` to blanks. Text that remains a string is written literally, including a leading `=` or `@`. Treat explicit formulas, including `formula_columns` and table total formulas, and explicit hyperlinks as trusted options.
+CSV fields and DataFrame strings never become formulas automatically. CSV type detection still converts signed numbers such as `+42` to numbers and non-finite values such as `+Inf` to blanks. Text that remains a string is written literally, including a leading `=` or `@`. Treat explicit formulas, including `formula_columns`, `array_formulas` and table total formulas, and explicit hyperlinks as trusted options.
 
 ## CLI Usage
 

@@ -1,6 +1,5 @@
 //! Formula column application helpers.
 
-use crate::types::whole_formula;
 use indexmap::IndexMap;
 use rust_xlsxwriter::{Format, Worksheet};
 
@@ -54,7 +53,7 @@ pub(crate) fn apply_formula_columns(
             let formula = formula_template.replace("{row}", &excel_row.to_string());
 
             worksheet
-                .write_formula(row, col_idx, whole_formula(&formula).as_ref())
+                .write_formula(row, col_idx, formula.as_str())
                 .map_err(|e| {
                     format!(
                         "formula_columns['{}']: failed to write the formula at row {}: {}",
@@ -69,4 +68,22 @@ pub(crate) fn apply_formula_columns(
     }
 
     Ok(col_offset)
+}
+
+/// The writer stores the formula at the top left and pads the rest with zeros.
+pub(crate) fn apply_array_formulas(
+    worksheet: &mut Worksheet,
+    arrays: &IndexMap<String, crate::types::ArrayFormula>,
+) -> Result<(), String> {
+    for (address, array) in arrays {
+        let (top, left, bottom, right) = array.area;
+        let formula = array.formula.as_str();
+        if array.dynamic {
+            worksheet.write_dynamic_array_formula(top, left, bottom, right, formula)
+        } else {
+            worksheet.write_array_formula(top, left, bottom, right, formula)
+        }
+        .map_err(|e| format!("array_formulas['{address}']: {e}"))?;
+    }
+    Ok(())
 }

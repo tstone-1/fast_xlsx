@@ -137,6 +137,13 @@ def _check_constant_memory(path: str, _factory: PathFactory) -> None:
     assert (ws["A1"].value, ws["A2"].value) == ("Name", "Alice")
 
 
+def _check_array_formulas(path: str, _factory: PathFactory) -> None:
+    """The formula and its output range reach the sheet."""
+    xlsxturbo.df_to_xlsx(_base_df(), path, array_formulas={"E2:E3": "=B2:B3*2"})
+    with zipfile.ZipFile(path) as book:
+        assert b'<f t="array" ref="E2:E3">B2:B3*2</f>' in book.read("xl/worksheets/sheet1.xml")
+
+
 def _check_column_widths(path: str, _factory: PathFactory) -> None:
     """column_widths must set an explicit column width."""
     xlsxturbo.df_to_xlsx(_base_df(), path, column_widths={0: 40})
@@ -386,6 +393,7 @@ COVERAGE: dict[str, Callable[[str, PathFactory], None]] = {
     "column_formats": _check_column_formats,
     "conditional_formats": _check_conditional_formats,
     "formula_columns": _check_formula_columns,
+    "array_formulas": _check_array_formulas,
     "merged_ranges": _check_merged_ranges,
     "hyperlinks": _check_hyperlinks,
     "comments": _check_comments,

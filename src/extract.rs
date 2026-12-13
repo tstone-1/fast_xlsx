@@ -51,6 +51,7 @@ const SHEET_OPTION_NAMES: &[&str] = &[
     "row_groups",
     "column_groups",
     "ignore_errors",
+    "array_formulas",
 ];
 
 /// Helper: extract a nested option value, classifying a conversion failure as a
@@ -359,6 +360,13 @@ pub(crate) fn extract_sheet_info<'py>(
         );
 
         extract_dict_field!(opts, config, "cells", cells, extract_cells);
+        extract_dict_field!(
+            opts,
+            config,
+            "array_formulas",
+            array_formulas,
+            extract_array_formulas
+        );
         extract_dict_field!(
             opts,
             config,
@@ -866,6 +874,55 @@ pub(crate) fn extract_formula_columns(
     Ok(formulas)
 }
 
+/// An array formula has a literal output address, independent of startrow.
+pub(crate) fn extract_array_formulas(
+    dict: &Bound<'_, pyo3::types::PyDict>,
+) -> PyResult<IndexMap<String, crate::types::ArrayFormula>> {
+    let mut arrays = IndexMap::with_capacity(dict.len());
+    for (key, value) in dict.iter() {
+        let address = option_text(&key, "array_formulas", "range")?;
+        let context = format!("array_formulas['{address}']");
+        let area = crate::parse::parse_anchored_range(&address)
+            .map_err(|e| crate::errors::configuration(format!("{context}: {e}")))?;
+        let (formula, dynamic) = if let Some(options) = mapping_as_dict(&value)? {
+            reject_unknown_dict_keys(&options, &context, &["formula", "dynamic"])?;
+            let text = options.get_item("formula")?.ok_or_else(|| {
+                crate::errors::configuration_type(format!("{context}: missing 'formula' key"))
+            })?;
+            (
+                option_text(&text, &context, "'formula'")?,
+                page_setup_bool(&options, &context, "dynamic")?.unwrap_or(false),
+            )
+        } else {
+            (option_text(&value, &context, "formula")?, false)
+        };
+        if !formula
+            .strip_prefix('=')
+            .is_some_and(|body| !body.trim().is_empty())
+        {
+            return Err(crate::errors::configuration(format!(
+                "{context}: expected '=' followed by a formula, without enclosing braces"
+            )));
+        }
+        if formula.encode_utf16().count() > MAX_FORMULA_LEN
+            || forbidden_property_char(&formula, true).is_some()
+        {
+            return Err(crate::errors::configuration(format!(
+                "{context}: formula must fit in {MAX_FORMULA_LEN} UTF-16 units and contain no invalid XML characters"
+            )));
+        }
+        arrays.insert(
+            address,
+            crate::types::ArrayFormula {
+                area,
+                formula,
+                dynamic,
+            },
+        );
+    }
+    Ok(arrays)
+}
+
 /// Excel can store only one ignored error rule per cell. The writer catches
 /// exact duplicates but lets partial overlaps through.
 pub(crate) fn extract_ignore_errors(
@@ -902,41 +959,12 @@ pub(crate) fn extract_ignore_errors(
             })?;
         rules.insert(address, IgnoredError { area, kind });
     }
-    reject_overlapping_error_rules(&rules)?;
+    crate::parse::check_disjoint_ranges(
+        "ignore_errors",
+        rules.iter().map(|(key, rule)| (key.as_str(), rule.area)),
+    )
+    .map_err(crate::errors::configuration)?;
     Ok(rules)
-}
-
-/// Sweep row boundaries, keeping the active, disjoint column intervals ordered.
-/// Even a full-sheet range costs two events. End events precede starts on the
-/// same row so adjacent ranges never conflict.
-fn reject_overlapping_error_rules(
-    rules: &IndexMap<String, crate::types::IgnoredError>,
-) -> PyResult<()> {
-    let mut events = Vec::with_capacity(rules.len() * 2);
-    for (address, rule) in rules {
-        let (top, left, bottom, right) = rule.area;
-        events.push((top, true, left, right, address));
-        events.push((bottom + 1, false, left, right, address));
-    }
-    events.sort_unstable();
-    let mut active = BTreeMap::new();
-    for (_, start, left, right, address) in events {
-        if !start {
-            active.remove(&left);
-            continue;
-        }
-        // If the rightmost candidate ends before our start, all earlier
-        // disjoint intervals must also end before our start.
-        if let Some((_, &(end, other))) = active.range(..=right).next_back() {
-            if end >= left {
-                return Err(crate::errors::configuration(format!(
-                    "ignore_errors: '{address}' and '{other}' overlap. Use one rule per cell"
-                )));
-            }
-        }
-        active.insert(left, (right, address));
-    }
-    Ok(())
 }
 
 /// Which grid axis an outline option groups: rows of `row_groups` or columns
@@ -2236,61 +2264,38 @@ fn page_setup_breaks(
     Ok(breaks)
 }
 
-/// The long code that directly follows an escaped `&&` in a header or footer,
-/// if any, read left to right the way Excel reads the codes.
-///
-/// rust_xlsxwriter shortens the long codes with a plain text replace, which
-/// also matches the second `&` of an escaped `&&`: `&&[Page]` is written as
-/// `&&P` and prints "&P", not the literal "&[Page]" the text asks for.
-/// `&&&[Page]` (an escaped ampersand, then a real code) is not affected.
-fn escaped_long_code(text: &str) -> Option<&'static (&'static str, &'static str)> {
-    let mut rest = text;
-    while let Some(position) = rest.find('&') {
-        let after = &rest[position + 1..];
-        let Some(escaped) = after.strip_prefix('&') else {
-            // A code: `&` and the character after it.
-            rest = after.get(after.chars().next().map_or(0, char::len_utf8)..)?;
-            continue;
-        };
-        if let Some(code) = HEADER_FOOTER_LONG_CODES
-            .iter()
-            .find(|(long, _)| escaped.starts_with(&long[1..]))
-        {
-            return Some(code);
-        }
-        rest = escaped;
-    }
-    None
-}
-
 /// A header or footer text, checked the way rust_xlsxwriter measures it.
 ///
 /// The crate drops a text over the limit with only a warning on stderr. A
 /// picture code (`&G`, `&[Picture]`) is refused because `page_setup` places
-/// no header or footer image, and the code would point at nothing. A long
-/// code after an escaped `&&` is refused because the crate would turn it into
-/// a code (`escaped_long_code`).
+/// no header or footer image, and the code would point at nothing.
 fn page_setup_header_footer(
     value: &Bound<'_, PyAny>,
     context: &str,
     key: &str,
 ) -> PyResult<String> {
     let text = page_setup_string(value, context, key)?;
-    if let Some((long, short)) = escaped_long_code(&text) {
-        return Err(crate::errors::configuration(format!(
-            "{}: '{}' contains '&{}', an escaped ampersand followed by the text '{}', and \
-             the writer cannot keep that text literal: it writes the code '{}' instead",
-            context,
-            key,
-            long,
-            &long[1..],
-            short
-        )));
+    // Each && is literal. Only an unpaired & can start a long code.
+    let mut length = text.encode_utf16().count();
+    let mut rest = text.as_str();
+    let mut picture = false;
+    while let Some((_, after)) = rest.split_once('&') {
+        if let Some(tail) = after.strip_prefix('&') {
+            rest = tail;
+            continue;
+        }
+        rest = after;
+        picture |= after.starts_with('G');
+        for &(long, short) in HEADER_FOOTER_LONG_CODES {
+            if let Some(tail) = after.strip_prefix(&long[1..]) {
+                // Both forms are ASCII.
+                length -= long.len() - short.len();
+                picture |= short == "&G";
+                rest = tail;
+                break;
+            }
+        }
     }
-    let shortened = HEADER_FOOTER_LONG_CODES
-        .iter()
-        .fold(text.clone(), |acc, (long, short)| acc.replace(long, short));
-    let length = shortened.encode_utf16().count();
     if length > MAX_HEADER_FOOTER_LEN {
         return Err(crate::errors::configuration(format!(
             "{}: '{}' is {} characters long with the codes shortened ('&[Page]' counts as \
@@ -2298,16 +2303,12 @@ fn page_setup_header_footer(
             context, key, length, MAX_HEADER_FOOTER_LEN
         )));
     }
-    let mut chars = shortened.chars();
-    while let Some(c) = chars.next() {
-        // `&&` is a literal ampersand, so the character after it is plain text.
-        if c == '&' && chars.next() == Some('G') {
-            return Err(crate::errors::configuration(format!(
-                "{}: '{}' contains a picture code ('&G' or '&[Picture]'), and page_setup \
-                 places no header or footer image. Write '&&' for a literal ampersand",
-                context, key
-            )));
-        }
+    if picture {
+        return Err(crate::errors::configuration(format!(
+            "{}: '{}' contains a picture code ('&G' or '&[Picture]'), and page_setup \
+             places no header or footer image. Write '&&' for a literal ampersand",
+            context, key
+        )));
     }
     Ok(text)
 }
@@ -2892,16 +2893,6 @@ const PROPERTIES_KEYS: &[&str] = &[
 /// a refusal can be lifted later.
 const MAX_PROPERTY_LEN: usize = 255;
 
-/// The longest text a custom number may be written as.
-///
-/// The writer writes a `vt:r8` with `f64::to_string()`, which never uses an
-/// exponent, so `1e22` is written as a 1 and 22 zeros. Measured in Excel for
-/// Mac on 2026-12-06: a workbook whose number is written with 22 characters
-/// opens (`1e21`, `-1e20`, `1e-20`), one with 23 or more shows the repair
-/// prompt (`1e22`, `-1e21`, `1e-21`, `1e100`, `1e300`), and the same file
-/// with the element edited to `1E+22` opens.
-const MAX_PROPERTY_REAL_TEXT: usize = 22;
-
 /// Excel's date range, in years; the writer's `ExcelDateTime` refuses the rest.
 const PROPERTY_YEARS: std::ops::RangeInclusive<i64> = 1900..=9999;
 
@@ -3073,8 +3064,6 @@ fn custom_property_int(
         })
 }
 
-/// A float of `properties['custom']`: finite, and short enough as the writer
-/// writes it for Excel to open the workbook (`MAX_PROPERTY_REAL_TEXT`).
 fn custom_property_real(number: f64, context: &str, label: &str) -> PyResult<CustomPropertyValue> {
     if !number.is_finite() {
         return Err(crate::errors::configuration(format!(
@@ -3084,16 +3073,6 @@ fn custom_property_real(number: f64, context: &str, label: &str) -> PyResult<Cus
     }
     // The writer would store -0.0 as "-0"; it is the same number as 0.
     let number = if number == 0.0 { 0.0 } else { number };
-    // Exactly what the writer writes (`write_vt_r_8`).
-    let written = number.to_string().len();
-    if written > MAX_PROPERTY_REAL_TEXT {
-        return Err(crate::errors::configuration(format!(
-            "{}: {} would be written with {} characters, since a number property is written in \
-             full without an exponent, and Excel does not open a workbook in which this number \
-             is written with more than {} characters: round it, or pass it as a str",
-            context, label, written, MAX_PROPERTY_REAL_TEXT
-        )));
-    }
     Ok(CustomPropertyValue::Real(number))
 }
 
@@ -3187,21 +3166,6 @@ pub(crate) fn extract_properties(
     props.comments = text("comments")?;
     props.status = text("status")?;
     props.hyperlink_base = text("hyperlink_base")?;
-    // The writer escapes a literal `_xHHHH_` in every other text key so that
-    // Excel reads it as written, but not in `HyperlinkBase` (`app.rs`), where
-    // Excel would decode `_x0041_` to `A`.
-    if props
-        .hyperlink_base
-        .as_deref()
-        .is_some_and(holds_excel_escape)
-    {
-        return Err(crate::errors::configuration(format!(
-            "{}: 'hyperlink_base' holds '_x' with four hex digits and '_', such as '_x0041_', \
-             which Excel would read as the character with that code, since the writer does not \
-             escape it in this key",
-            context
-        )));
-    }
     if let Some(v) = page_setup_value(dict, "created")? {
         if !v.is_instance_of::<pyo3::types::PyDateTime>() {
             return Err(crate::errors::configuration_type(format!(

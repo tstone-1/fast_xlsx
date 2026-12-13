@@ -135,7 +135,8 @@ xlsxturbo.df_to_xlsx(df, "styled_series.xlsx",
   radar charts; none on doughnut charts
 - `trendline` (dict, area, bar, column, line and scatter charts, not stacked): `type`
   (required: `linear`, `exponential`, `logarithmic`, `polynomial`, `power`, `moving_average`),
-  `order` (polynomial, required, 2-5), `period` (moving average, required, 2-3), `name`,
+  `order` (polynomial, required, 2-6), `period` (moving average, required, 2-255 and
+  less than the number of points for a plain cell range), `name`,
   `forward`, `backward` (not for a moving average), `intercept` (linear, exponential above 0,
   or polynomial), `display_equation`, `display_r_squared` (not for a moving average),
   `label_font` (needs one of the two), `line`, `show_in_legend`

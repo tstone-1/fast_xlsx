@@ -88,22 +88,6 @@ fn chart_name<'a>(context: &str, name: &'a str) -> Result<&'a str, String> {
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b':')
     {
         if matches!(sheet, "" | "=" | "''" | "=''") {
-            // The writer converts columns before deciding this is literal text.
-            // In debug builds its unchecked u16 arithmetic can panic first.
-            #[cfg(debug_assertions)]
-            for cell in address.splitn(2, ':') {
-                if let Some(end) = cell.find(|c: char| c.is_ascii_digit()) {
-                    cell[..end]
-                        .bytes()
-                        .try_fold(0u16, |col, byte| {
-                            col.checked_mul(26)?
-                                .checked_add(u16::from(byte.checked_sub(b'A')?) + 1)
-                        })
-                        .ok_or_else(|| {
-                            format!("{context}: invalid column in literal chart name")
-                        })?;
-                }
-            }
             return Ok(name);
         }
         if matches!(sheet, "'" | "='") {
@@ -331,9 +315,8 @@ const COMBINE_KEYS: &[&str] = &[
 ///
 /// rust_xlsxwriter combines two charts only, cannot use a scatter chart as
 /// the primary one, and draws a secondary chart on a bar chart only on the
-/// secondary axis (an Excel limitation). It checks none of that, nor that the
-/// combined chart has a series (its insert-time check covers the primary
-/// chart only), so all of it is checked here. A bar chart as the combined one
+/// secondary axis (an Excel limitation). Validate the child here as well as
+/// at insertion so errors name the combine option. A bar chart as the combined one
 /// and a pie or doughnut on either side are refused as well: the writer lays
 /// out the secondary axes of a combined bar chart from the wrong axis.
 fn build_combined(
@@ -492,17 +475,52 @@ pub(crate) fn apply_charts(
 }
 
 #[test]
-fn literal_chart_columns_do_not_panic() {
-    for name in ["!CRXQ1", "=!A1:$CRXQ$1", "''!A1:B:C1", "=''!ZZZZ1"] {
-        let result = chart_name("title", name);
-        if !cfg!(debug_assertions) {
-            assert_eq!(result.as_deref(), Ok(name));
-        }
-        if let Ok(title) = result {
-            Chart::new(ChartType::Column).title().set_name(title);
-        }
+fn combined_scatter_checks_x_values_and_preserves_literal_titles() {
+    use std::io::{Cursor, Read};
+
+    let mut book = rust_xlsxwriter::Workbook::new();
+    let sheet = book.add_worksheet();
+    let mut chart = Chart::new(ChartType::Column);
+    chart.add_series().set_values("Sheet1!$A$1:$A$3");
+    let mut scatter = Chart::new(ChartType::Scatter);
+    scatter.add_series().set_values("Sheet1!$B$1:$B$3");
+    chart.combine(&scatter);
+    let error = sheet
+        .insert_chart(0, 3, &chart)
+        .err()
+        .expect("missing X range");
+    assert!(error.to_string().contains("categories"), "{error}");
+
+    let mut valid = Chart::new(ChartType::Scatter);
+    valid
+        .add_series()
+        .set_values("Sheet1!$B$1:$B$3")
+        .set_categories("Sheet1!$C$1:$C$3");
+    chart.combine(&valid);
+    let names = [
+        "!CRXQ1",
+        "=!A1:$CRXQ$1",
+        "''!A1:B:C1",
+        "=''!ZZZZ1",
+        "!A0",
+        "!CRXO1",
+        "''!A1:B2",
+        "!CRXQ1 text",
+    ];
+    for (row, name) in names.iter().enumerate() {
+        let title = chart_name("title", name).unwrap();
+        chart.title().set_name(title);
+        sheet.insert_chart(row as u32, 3, &chart).unwrap();
     }
-    for name in ["!A0", "!CRXO1", "''!A1:B2", "!CRXQ1 text"] {
-        assert_eq!(chart_name("title", name).as_deref(), Ok(name));
+    let mut archive = zip::ZipArchive::new(Cursor::new(book.save_to_buffer().unwrap())).unwrap();
+    for (index, name) in names.iter().enumerate() {
+        let mut xml = String::new();
+        archive
+            .by_name(&format!("xl/charts/chart{}.xml", index + 1))
+            .unwrap()
+            .read_to_string(&mut xml)
+            .unwrap();
+        assert!(xml.contains(&format!("<a:t>{name}</a:t>")), "{name}");
+        assert!(xml.contains("<c:xVal><c:numRef><c:f>Sheet1!$C$1:$C$3</c:f>"));
     }
 }

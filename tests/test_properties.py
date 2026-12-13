@@ -329,15 +329,19 @@ class TestCustom:
             (1.5, "<vt:r8>1.5</vt:r8>"),
             (-0.25, "<vt:r8>-0.25</vt:r8>"),
             (-0.0, "<vt:r8>0</vt:r8>"),
-            # Written as the writer writes it, without an exponent: at most 22
-            # characters, the longest Excel opens (MAX_PROPERTY_REAL_TEXT).
-            (1e21, "<vt:r8>1000000000000000000000</vt:r8>"),
-            (-1e20, "<vt:r8>-100000000000000000000</vt:r8>"),
-            (-1.2345678901234568e20, "<vt:r8>-123456789012345680000</vt:r8>"),
-            (1e-20, "<vt:r8>0.00000000000000000001</vt:r8>"),
-            (0.00012345678901234567, "<vt:r8>0.00012345678901234567</vt:r8>"),
-            (-0.0012345678901234567, "<vt:r8>-0.0012345678901234567</vt:r8>"),
-            (0.12345678901234568, "<vt:r8>0.12345678901234568</vt:r8>"),
+            (1e21, "<vt:r8>1E+21</vt:r8>"),
+            (-1e20, "<vt:r8>-1E+20</vt:r8>"),
+            (-1.2345678901234568e20, "<vt:r8>-1.23456789012346E+20</vt:r8>"),
+            (1e-20, "<vt:r8>1E-20</vt:r8>"),
+            (0.00012345678901234567, "<vt:r8>0.000123456789012346</vt:r8>"),
+            (-0.0012345678901234567, "<vt:r8>-0.00123456789012346</vt:r8>"),
+            (0.12345678901234568, "<vt:r8>0.123456789012346</vt:r8>"),
+            (1e22, "<vt:r8>1E+22</vt:r8>"),
+            (-1e21, "<vt:r8>-1E+21</vt:r8>"),
+            (1e-21, "<vt:r8>1E-21</vt:r8>"),
+            (1e300, "<vt:r8>1E+300</vt:r8>"),
+            (-1e308, "<vt:r8>-1E+308</vt:r8>"),
+            (np.float32(1e30), "<vt:r8>1.00000001504747E+30</vt:r8>"),
             (True, "<vt:bool>true</vt:bool>"),
             (False, "<vt:bool>false</vt:bool>"),
             (datetime(2024, 5, 1, 9, 30, tzinfo=UTC), "<vt:filetime>2024-05-01T09:30:00Z</vt:filetime>"),
@@ -426,22 +430,6 @@ class TestCustom:
             ({"N": float("nan")}, xlsxturbo.ConfigurationError, r"custom\['N'\] must be a finite number, got NaN"),
             ({"N": float("inf")}, xlsxturbo.ConfigurationError, r"must be a finite number, got inf"),
             ({"N": -float("inf")}, xlsxturbo.ConfigurationError, r"must be a finite number, got -inf"),
-            # One character past the 22 Excel opens, each way a number grows.
-            (
-                {"N": 1e22},
-                xlsxturbo.ConfigurationError,
-                r"custom\['N'\] would be written with 23 characters, since a number property is written in "
-                r"full without an exponent, and Excel does not open a workbook in which this number is "
-                r"written with more than 22 characters: round it, or pass it as a str$",
-            ),
-            ({"N": -1e21}, xlsxturbo.ConfigurationError, r"written with 23 characters"),
-            ({"N": 1e-21}, xlsxturbo.ConfigurationError, r"written with 23 characters"),
-            ({"N": 0.000012345678901234567}, xlsxturbo.ConfigurationError, r"written with 23 characters"),
-            ({"N": -0.00012345678901234567}, xlsxturbo.ConfigurationError, r"written with 23 characters"),
-            ({"N": 1.2345678901234567e-7}, xlsxturbo.ConfigurationError, r"written with 25 characters"),
-            ({"N": 1e300}, xlsxturbo.ConfigurationError, r"written with 301 characters"),
-            ({"N": -1e308}, xlsxturbo.ConfigurationError, r"written with 310 characters"),
-            ({"N": np.float32(1e30)}, xlsxturbo.ConfigurationError, r"written with \d+ characters"),
             ({"N": np.int64(2**31)}, xlsxturbo.ConfigurationError, r"must be between -2147483648 and 2147483647"),
             ({"N": np.uint64(2**64 - 1)}, xlsxturbo.ConfigurationError, r"must be between -2147483648 and 2147483647"),
             ({"N": np.complex128(1)}, xlsxturbo.ConfigurationTypeError, r"must be a str, int, float, bool"),
@@ -526,13 +514,6 @@ class TestRefused:
                 r"character that cannot be encoded$",
             ),
             ({"author": "x\udfff"}, xlsxturbo.ConfigurationError, r"'author' holds a lone surrogate"),
-            (
-                {"hyperlink_base": "https://example.com/_x0041_/"},
-                xlsxturbo.ConfigurationError,
-                r"^properties: 'hyperlink_base' holds '_x' with four hex digits and '_', such as '_x0041_', "
-                r"which Excel would read as the character with that code",
-            ),
-            ({"hyperlink_base": "_xbeef_"}, xlsxturbo.ConfigurationError, r"'hyperlink_base' holds '_x'"),
         ],
         ids=lambda v: repr(v)[:30],
     )
@@ -548,15 +529,16 @@ class TestRefused:
         ["https://example.com/_x004_/", "_xGGGG_", "_X0041_", "_x0041", "x0041_", "https://example.com/a_x/"],
     )
     def test_hyperlink_base_near_an_escape(self, base: str, tmp_path: Path) -> None:
-        """Only '_x', four hex digits and '_' are refused; text close to it is written as given."""
+        """Lookalikes are written as given."""
         path = tmp_path / "base.xlsx"
         xlsxturbo.df_to_xlsx(_frame(), path, properties={"hyperlink_base": base})
         assert f"<HyperlinkBase>{base}</HyperlinkBase>" in _part(path, APP)
 
-    def test_other_keys_escape_it(self, tmp_path: Path) -> None:
-        """The writer escapes '_x0041_' in the title, which is why only hyperlink_base refuses it."""
+    def test_literal_escapes_in_properties(self, tmp_path: Path) -> None:
+        """Escape literal character codes in both core and application properties."""
         path = tmp_path / "title.xlsx"
-        xlsxturbo.df_to_xlsx(_frame(), path, properties={"title": "_x0041_"})
+        xlsxturbo.df_to_xlsx(_frame(), path, properties={"title": "_x0041_", "hyperlink_base": "_x0041_/_xbeef_"})
+        assert "<HyperlinkBase>_x005f_x0041_/_x005f_xbeef_</HyperlinkBase>" in _part(path, APP)
         assert "<dc:title>_x005f_x0041_</dc:title>" in _part(path, CORE)
 
     def test_unknown_key_lists_every_key(self, tmp_path: Path) -> None:

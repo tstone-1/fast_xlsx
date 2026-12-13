@@ -1,8 +1,7 @@
 # Formulas and defined names
 
-xlsxturbo writes formulas; it does not evaluate them. Excel computes the results when
-the file is opened, which means a formula referring to a cell xlsxturbo never wrote is
-not an error here -- it becomes a `#REF!` in Excel.
+xlsxturbo writes formulas and Excel calculates them when the file opens. You can
+reference a cell that will be written later, including a cell on another sheet.
 
 ## Formula Columns
 
@@ -43,6 +42,43 @@ Formula columns appear after data columns (A=price, B=quantity, C=tax_rate, D=Su
   covers the DataFrame columns only, so formula columns get no banded fill and no autofilter
   dropdown. `column_widths` and `autofit` still size them like any other column. Add the
   calculated column to the DataFrame instead if you need it inside the table.
+
+## Array formulas
+
+Use `array_formulas` when one formula calculates a block of results. Give the
+output range for a fixed array. For a dynamic array, give the top-left cell and
+set `dynamic=True` so Excel can expand the result into neighbouring cells.
+
+```python
+import pandas as pd
+import xlsxturbo
+
+df = pd.DataFrame({'Price': [10, 15, 10], 'Quantity': [2, 4, 3]})
+xlsxturbo.df_to_xlsx(df, "arrays.xlsx", array_formulas={
+    'D2:D4': '=A2:A4*B2:B4',
+    'F2': {'formula': '=UNIQUE(A2:A4)', 'dynamic': True},
+})
+```
+
+D2:D4 calculates 20, 60 and 30. In Excel versions with dynamic arrays, F2
+and F3 show the distinct prices 10 and 15. Leave room for the result to grow.
+Only the declared cells are checked for conflicts. Excel can show `#SPILL!`
+if other data blocks the result.
+
+- Start with `=` and omit the outer braces Excel displays around fixed array
+  formulas. Array constants such as `{1,2}` inside a formula are allowed.
+  Use English function names and commas. Use actual row numbers throughout.
+- A plain string uses the writer's automatic detection of dynamic functions.
+  Set `dynamic=True` to force dynamic calculation for ordinary expressions too.
+  You can supply an initial output range for a dynamic formula.
+- Addresses are worksheet coordinates, independent of `startrow`. Keep output
+  cells clear of DataFrames, calculated columns, table totals, pivot anchors,
+  other array formulas and cell writes. Adjacent ranges are allowed.
+- xlsxturbo limits declared array outputs to 1,048,576 cells per sheet. Each
+  declared cell takes space in memory and stores a zero until Excel calculates
+  the workbook. A single spill anchor counts as one cell.
+- Both DataFrame exporters accept this option. With `constant_memory=True`,
+  the exporter skips it and emits a `RuntimeWarning`.
 
 ## Defined Names
 

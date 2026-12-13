@@ -155,12 +155,7 @@ class TestFormulaColumnHeaderFormat:
 
 
 class TestFormulaEndingInAnArrayConstant:
-    """The writer strips one trailing brace; xlsxturbo hands it the formula so that none is lost.
-
-    These pin the written text. Once the writer keeps the brace itself
-    (jmcnamara/rust_xlsxwriter#233) they fail with a doubled brace, and
-    `types::whole_formula` is deleted.
-    """
+    """An array constant keeps exactly one closing brace (#233)."""
 
     @pytest.mark.parametrize(
         ("template", "written"),

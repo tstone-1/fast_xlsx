@@ -3,9 +3,7 @@
 use crate::parse::{
     matches_pattern, parse_color, parse_conditional_format, parse_icon_type, WithOptionContext,
 };
-use crate::types::{
-    pytype_name, reject_array_constant, whole_formula, ConditionalFormatConfigs, OptionMap,
-};
+use crate::types::{pytype_name, reject_array_constant, ConditionalFormatConfigs, OptionMap};
 use pyo3::prelude::*;
 use rust_xlsxwriter::{
     ConditionalFormat, ConditionalFormat2ColorScale, ConditionalFormat3ColorScale,
@@ -252,7 +250,7 @@ fn cf_formula(view: &OptionMap<'_, '_>, key: &str, text: &str) -> Result<Formula
     match text.strip_prefix('=') {
         Some(body) if !body.trim().is_empty() => {
             reject_array_constant(view.context(), key, text, "a conditional format")?;
-            Ok(Formula::new(whole_formula(text)))
+            Ok(Formula::new(text))
         }
         Some(_) => Err(format!(
             "{}: '{}' is an empty formula; give the expression after '='",
@@ -573,8 +571,7 @@ fn icon_count(icon_type: ConditionalFormatIconType) -> usize {
 /// and an optional replacement icon (`icon_type` and `icon_index`, or
 /// `no_icon`).
 ///
-/// The crate checks the number of icons only at save time, with a message
-/// that prints `{num_rules}` literally, and drops an out-of-range icon index
+/// The crate checks the number of icons only at save time and drops an out-of-range icon index
 /// or percent with a line on stderr; all three are checked here. The first
 /// icon has no threshold of its own (it starts at the lowest value, and the
 /// crate overwrites whatever is given), so a threshold there is refused.

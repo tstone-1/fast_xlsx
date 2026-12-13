@@ -101,7 +101,7 @@ pub(super) fn apply_series_style(
             ],
             "area, bar, column, line and scatter",
         )?;
-        let trendline = parse_trendline(view, &map)?;
+        let trendline = parse_trendline(points, view, &map)?;
         series.set_trendline(&trendline);
         info.trendline = true;
     }
@@ -427,6 +427,7 @@ const TRENDLINE_KEYS: &[&str] = &[
 ];
 
 fn parse_trendline(
+    points: Option<usize>,
     parent: &OptionMap<'_, '_>,
     map: &std::collections::HashMap<String, pyo3::Py<pyo3::PyAny>>,
 ) -> Result<ChartTrendline, String> {
@@ -455,16 +456,18 @@ fn parse_trendline(
         "logarithmic" => ChartTrendlineType::Logarithmic,
         "power" => ChartTrendlineType::Power,
         "polynomial" => {
-            // rust_xlsxwriter's insert-time check accepts 2-5, although its
-            // documentation and Excel allow 6.
-            let order = int_in_range(&view, "order", 2, 5)?
+            let order = int_in_range(&view, "order", 2, 6)?
                 .ok_or_else(|| format!("{}: a 'polynomial' trendline needs 'order'", ctx))?;
             ChartTrendlineType::Polynomial(order as u8)
         }
         "moving_average" => {
-            // rust_xlsxwriter's insert-time check accepts 2-3.
-            let period = int_in_range(&view, "period", 2, 3)?
+            let period = int_in_range(&view, "period", 2, 255)?
                 .ok_or_else(|| format!("{}: a 'moving_average' trendline needs 'period'", ctx))?;
+            if let Some(count) = points.filter(|&n| period as usize >= n) {
+                return Err(format!(
+                    "{ctx}: 'period' must be less than the number of data points ({count}), got {period}"
+                ));
+            }
             ChartTrendlineType::MovingAverage(period as u8)
         }
         _ => {

@@ -35,6 +35,7 @@ xlsxturbo.dfs_to_xlsx([
 - `autofit`
 - `conditional_formats`
 - `formula_columns`
+- `array_formulas`
 - `merged_ranges`
 - `hyperlinks`
 - `comments`

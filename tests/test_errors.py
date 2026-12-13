@@ -515,6 +515,7 @@ NESTED_TYPE_PROBES: dict[str, dict[str, Any]] = {
     "column_formats": {"column_formats": {1: {"bold": True}}},
     "conditional_formats": {"conditional_formats": {1: {"type": "data_bar"}}},
     "formula_columns": {"formula_columns": {"X": 123}},
+    "array_formulas": {"array_formulas": {"D2": {"formula": 123}}},
     "row_heights": {"row_heights": {0: "tall"}},
     "merged_ranges": {"merged_ranges": [(1, "text")]},
     "hyperlinks": {"hyperlinks": [(1, "https://example.com")]},

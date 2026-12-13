@@ -30,13 +30,13 @@ use convert::{
     table_total_rows, write_frame, FrameOutcome, PlacedFrame, WorkbookOptions,
 };
 use extract::{
-    extract_cells, extract_charts, extract_checkboxes, extract_column_formats,
-    extract_column_groups, extract_column_widths, extract_comments, extract_conditional_formats,
-    extract_formula_columns, extract_header_format, extract_hyperlinks, extract_ignore_errors,
-    extract_images, extract_merged_ranges, extract_page_setup, extract_pivot_tables,
-    extract_protection, extract_rich_text, extract_row_groups, extract_row_heights,
-    extract_sheet_info, extract_sheet_view, extract_sparklines, extract_table_options,
-    extract_textboxes, extract_validations,
+    extract_array_formulas, extract_cells, extract_charts, extract_checkboxes,
+    extract_column_formats, extract_column_groups, extract_column_widths, extract_comments,
+    extract_conditional_formats, extract_formula_columns, extract_header_format,
+    extract_hyperlinks, extract_ignore_errors, extract_images, extract_merged_ranges,
+    extract_page_setup, extract_pivot_tables, extract_protection, extract_rich_text,
+    extract_row_groups, extract_row_heights, extract_sheet_info, extract_sheet_view,
+    extract_sparklines, extract_table_options, extract_textboxes, extract_validations,
 };
 use types::pytype_name;
 use types::ExtractedOptions;
@@ -331,6 +331,7 @@ struct RawOptions<'a, 'py> {
     row_groups: Option<&'a Bound<'py, PyAny>>,
     column_groups: Option<&'a Bound<'py, PyAny>>,
     ignore_errors: Option<&'a Bound<'py, PyAny>>,
+    array_formulas: Option<&'a Bound<'py, PyAny>>,
 }
 
 /// Extract and validate all optional write parameters from Python into typed Rust structs.
@@ -453,6 +454,10 @@ fn extract_options(raw: &RawOptions<'_, '_>, sheet: Option<&str>) -> PyResult<Ex
         row_groups: raw
             .row_groups
             .map(|v| require_list(v, "row_groups").and_then(|l| extract_row_groups(&l)))
+            .transpose()?,
+        array_formulas: raw
+            .array_formulas
+            .map(|v| require_dict(v, "array_formulas").and_then(|d| extract_array_formulas(&d)))
             .transpose()?,
         ignore_errors: raw
             .ignore_errors
@@ -763,7 +768,7 @@ fn csv_to_xlsx(
 ///                      Emits a RuntimeWarning and disables: table_style,
 ///                      row_heights, autofit, column_widths with autofit cap, conditional_formats,
 ///                      formula_columns, merged_ranges, hyperlinks, comments, validations,
-///                      rich_text, images, checkboxes, textboxes, charts, sparklines, cells and table_options.
+///                      rich_text, images, checkboxes, textboxes, charts, sparklines, array_formulas, cells and table_options.
 ///                      Plain column_widths, header_format, column_formats, pivot_tables,
 ///                      page_setup, sheet_view, protection, properties, read_only_recommended, freeze_panes,
 ///                      autofilter and tab_color remain supported.
@@ -914,11 +919,8 @@ fn csv_to_xlsx(
 ///                 second; fixes the creation time, so two exports of the same data
 ///                 are byte-identical), custom (dict of name to str, int, float,
 ///                 bool or timezone-aware datetime, numpy scalars included; int
-///                 within -2147483648 to 2147483647; a float is written in full
-///                 without an exponent and refused if that takes more than 22
-///                 characters, as 1e22 or 1e-21 would, since Excel does not open
-///                 such a workbook). hyperlink_base may not hold '_x' with four hex
-///                 digits and '_'. A workbook-level option, not set per sheet.
+///                 within -2147483648 to 2147483647; finite floats are written with up to
+///                 15 significant digits). A workbook-level option, not set per sheet.
 ///     protection: Worksheet protection (default: None). True protects the sheet with
 ///                 Excel's defaults; False or {} protects nothing; a dict protects it
 ///                 when it sets any key. Keys: password (printable ASCII, 1-255
@@ -964,6 +966,9 @@ fn csv_to_xlsx(
 ///                 with sheet_view summary_rows_below=False. Describes the whole sheet;
 ///                 works with constant_memory.
 ///                 Example: ["3:6", {"rows": "8:12", "collapsed": True}]
+///     array_formulas: Output cells or ranges mapped to formulas starting with "="
+///                     or ArrayFormulaOptions. Set dynamic=True for spill formulas.
+///                     Example: {"D2:D4": "=A2:A4*B2:B4"}. Skipped in constant_memory.
 ///     ignore_errors: Map non-overlapping cell references or ranges to Excel warnings
 ///                    to suppress, e.g. {"A2:A20": "number_stored_as_text"}. Applies
 ///                    once per sheet, including in constant_memory mode.
@@ -1041,6 +1046,7 @@ fn csv_to_xlsx(
     column_groups = None,
     read_only_recommended = false,
     ignore_errors = None,
+    array_formulas = None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn df_to_xlsx<'py>(
@@ -1086,6 +1092,7 @@ fn df_to_xlsx<'py>(
     column_groups: Option<&Bound<'py, PyAny>>,
     read_only_recommended: bool,
     ignore_errors: Option<&Bound<'py, PyAny>>,
+    array_formulas: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<(u32, u16)> {
     let output = OutputArg::from_py(output_path)?;
     require_supported_dataframe(df, None)?;
@@ -1122,6 +1129,7 @@ fn df_to_xlsx<'py>(
             row_groups,
             column_groups,
             ignore_errors,
+            array_formulas,
         },
         Some(sheet_name),
     )?;
@@ -1239,7 +1247,7 @@ fn version() -> &'static str {
 ///             conditional_formats, formula_columns, merged_ranges, hyperlinks,
 ///             comments, validations, rich_text, images, checkboxes, textboxes, charts,
 ///             sparklines, pivot_tables, cells, startrow, page_setup, sheet_view,
-///             protection, table_options, row_groups, column_groups, ignore_errors
+///             protection, table_options, row_groups, column_groups, ignore_errors, array_formulas
 ///     output_path: Path for the output XLSX file, or a binary file-like
 ///         object (io.BytesIO, a file opened 'wb') to write the workbook into
 ///     header: Include column names as header row (default: True)
@@ -1276,7 +1284,7 @@ fn version() -> &'static str {
 ///                      Emits a RuntimeWarning and disables: table_style,
 ///                      row_heights, autofit, column_widths with autofit cap, conditional_formats,
 ///                      formula_columns, merged_ranges, hyperlinks, comments, validations,
-///                      rich_text, images, checkboxes, textboxes, charts, sparklines, cells and table_options.
+///                      rich_text, images, checkboxes, textboxes, charts, sparklines, array_formulas, cells and table_options.
 ///                      Plain column_widths, header_format, column_formats, pivot_tables,
 ///                      page_setup, sheet_view, protection, properties, read_only_recommended, freeze_panes,
 ///                      autofilter and tab_color remain supported.
@@ -1406,11 +1414,8 @@ fn version() -> &'static str {
 ///                 second; fixes the creation time, so two exports of the same data
 ///                 are byte-identical), custom (dict of name to str, int, float,
 ///                 bool or timezone-aware datetime, numpy scalars included; int
-///                 within -2147483648 to 2147483647; a float is written in full
-///                 without an exponent and refused if that takes more than 22
-///                 characters, as 1e22 or 1e-21 would, since Excel does not open
-///                 such a workbook). hyperlink_base may not hold '_x' with four hex
-///                 digits and '_'. A workbook-level option, not set per sheet.
+///                 within -2147483648 to 2147483647; finite floats are written with up to
+///                 15 significant digits). A workbook-level option, not set per sheet.
 ///     protection: Worksheet protection (default: None). True protects the sheet with
 ///                 Excel's defaults; False or {} protects nothing; a dict protects it
 ///                 when it sets any key. Keys: password (printable ASCII, 1-255
@@ -1456,6 +1461,9 @@ fn version() -> &'static str {
 ///                 with sheet_view summary_rows_below=False. Describes the whole sheet;
 ///                 works with constant_memory.
 ///                 Example: ["3:6", {"rows": "8:12", "collapsed": True}]
+///     array_formulas: Output cells or ranges mapped to formulas starting with "="
+///                     or ArrayFormulaOptions. Set dynamic=True for spill formulas.
+///                     Example: {"D2:D4": "=A2:A4*B2:B4"}. Skipped in constant_memory.
 ///     ignore_errors: Map non-overlapping cell references or ranges to Excel warnings
 ///                    to suppress, e.g. {"A2:A20": "number_stored_as_text"}. Applies
 ///                    once per sheet, including in constant_memory mode.
@@ -1535,6 +1543,7 @@ fn version() -> &'static str {
     column_groups = None,
     read_only_recommended = false,
     ignore_errors = None,
+    array_formulas = None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn dfs_to_xlsx<'py>(
@@ -1579,6 +1588,7 @@ fn dfs_to_xlsx<'py>(
     column_groups: Option<&Bound<'py, PyAny>>,
     read_only_recommended: bool,
     ignore_errors: Option<&Bound<'py, PyAny>>,
+    array_formulas: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Vec<(u32, u16)>> {
     let output = OutputArg::from_py(output_path)?;
     if sheets.is_empty() {
@@ -1623,6 +1633,7 @@ fn dfs_to_xlsx<'py>(
             row_groups,
             column_groups,
             ignore_errors,
+            array_formulas,
         },
         None,
     )?;
@@ -1798,13 +1809,13 @@ fn dfs_to_xlsx<'py>(
         }
     }
 
-    // Every cell write of each sheet, by its first entry, for the sheets where a
-    // table has a total row: a write into that row is refused.
+    // Collect all entries before checking table totals and array destinations.
     let mut sheet_writes: HashMap<usize, Vec<apply::CellWriteSpan<'_>>> = HashMap::new();
     if !constant_memory
         && effective.iter().any(|o| {
             o.table_options
                 .is_some_and(types::TableOptions::has_total_row)
+                || o.array_formulas.is_some_and(|m| !m.is_empty())
         })
     {
         for (entry, options) in entries.iter().zip(&effective) {
@@ -1812,6 +1823,12 @@ fn dfs_to_xlsx<'py>(
                 .entry(entry.first)
                 .or_default()
                 .extend(apply::cell_writes(&entry.name, options));
+        }
+        for members in sheet_members.iter().filter(|m| !m.is_empty()) {
+            let first = members[0];
+            apply::check_array_writes(&sheet_writes[&first]).map_err(|e| {
+                errors::configuration(format!("sheet '{}': {e}", entries[first].name))
+            })?;
         }
     }
 

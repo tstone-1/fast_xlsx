@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
 from xlsxturbo.types import (
+    ArrayFormulaOptions as ArrayFormulaOptions,
     BinaryWriter as BinaryWriter,
     CellValueOptions as CellValueOptions,
     ChartAxisOptions as ChartAxisOptions,
@@ -74,6 +75,7 @@ from xlsxturbo.types import (
 )
 
 __all__ = [
+    "ArrayFormulaOptions",
     "BinaryWriter",
     "CellValueOptions",
     "ChartAxisOptions",
@@ -286,6 +288,7 @@ def df_to_xlsx(
     column_groups: Sequence[str | ColumnGroup] | None = None,
     read_only_recommended: bool = False,
     ignore_errors: Mapping[str, IgnoreError] | None = None,
+    array_formulas: Mapping[str, str | ArrayFormulaOptions] | None = None,
 ) -> tuple[int, int]:
     """Convert a pandas or polars DataFrame to XLSX format.
 
@@ -325,7 +328,8 @@ def df_to_xlsx(
             When enabled, emits RuntimeWarning and disables: table_style,
             row_heights, autofit, column_widths with autofit cap, conditional_formats,
             formula_columns, merged_ranges, hyperlinks, comments, validations, rich_text,
-            images, checkboxes, textboxes, charts, sparklines, cells and table_options. Plain column_widths,
+            images, checkboxes, textboxes, charts, sparklines, array_formulas, cells and table_options.
+            Plain column_widths,
             header_format, column_formats, pivot_tables, page_setup, sheet_view,
             protection, properties, read_only_recommended, freeze_panes, autofilter and tab_color remain
             supported.
@@ -475,11 +479,8 @@ def df_to_xlsx(
             fixes the creation time, so two exports of the same data are
             byte-identical), custom (dict of name to str, int, float, bool or
             timezone-aware datetime, numpy scalars included; int within
-            -2147483648 to 2147483647; a float is written in full without an
-            exponent and refused if that takes more than 22 characters, as 1e22
-            or 1e-21 would, since Excel does not open such a workbook).
-            hyperlink_base may not hold '_x' with four hex digits and '_'. A
-            workbook-level option, not set per sheet.
+            -2147483648 to 2147483647; finite floats are written with up to
+            15 significant digits). A workbook-level option, not set per sheet.
             Example: {'title': 'Q3 report', 'author': 'Finance', 'custom': {'Revision': 3}}
         protection: Worksheet protection (default: None). True protects the sheet with
             Excel's defaults; False or {} protects nothing; a dict protects it when it
@@ -525,6 +526,9 @@ def df_to_xlsx(
             sheet_view summary_rows_below=False. Describes the whole sheet; works
             with constant_memory.
             Example: ['3:6', {'rows': '8:12', 'collapsed': True}]
+        array_formulas: Map output cells or ranges to formulas beginning with '=' or
+            ArrayFormulaOptions. Set dynamic=True for spill formulas. Skipped in
+            constant_memory mode. Example: {'D2:D4': '=A2:A4*B2:B4'}.
         ignore_errors: Map non-overlapping cell references or ranges to IgnoreError
             values, e.g. {"A2:A20": "number_stored_as_text"}. Applies once per sheet,
             including in constant_memory mode.
@@ -589,6 +593,7 @@ def dfs_to_xlsx(
     column_groups: Sequence[str | ColumnGroup] | None = None,
     read_only_recommended: bool = False,
     ignore_errors: Mapping[str, IgnoreError] | None = None,
+    array_formulas: Mapping[str, str | ArrayFormulaOptions] | None = None,
 ) -> list[tuple[int, int]]:
     """Write multiple DataFrames to separate sheets in a single workbook.
 
@@ -632,7 +637,8 @@ def dfs_to_xlsx(
             When enabled, emits RuntimeWarning and disables: table_style,
             row_heights, autofit, column_widths with autofit cap, conditional_formats,
             formula_columns, merged_ranges, hyperlinks, comments, validations, rich_text,
-            images, checkboxes, textboxes, charts, sparklines, cells and table_options. Plain column_widths,
+            images, checkboxes, textboxes, charts, sparklines, array_formulas, cells and table_options.
+            Plain column_widths,
             header_format, column_formats, pivot_tables, page_setup, sheet_view,
             protection, properties, read_only_recommended, freeze_panes, autofilter and tab_color remain
             supported.
@@ -760,11 +766,8 @@ def dfs_to_xlsx(
             fixes the creation time, so two exports of the same data are
             byte-identical), custom (dict of name to str, int, float, bool or
             timezone-aware datetime, numpy scalars included; int within
-            -2147483648 to 2147483647; a float is written in full without an
-            exponent and refused if that takes more than 22 characters, as 1e22
-            or 1e-21 would, since Excel does not open such a workbook).
-            hyperlink_base may not hold '_x' with four hex digits and '_'. A
-            workbook-level option, not set per sheet.
+            -2147483648 to 2147483647; finite floats are written with up to
+            15 significant digits). A workbook-level option, not set per sheet.
             Example: {'title': 'Q3 report', 'author': 'Finance', 'custom': {'Revision': 3}}
         protection: Worksheet protection (default: None). True protects the sheet with
             Excel's defaults; False or {} protects nothing; a dict protects it when it
@@ -810,6 +813,9 @@ def dfs_to_xlsx(
             sheet_view summary_rows_below=False. Describes the whole sheet; works
             with constant_memory.
             Example: ['3:6', {'rows': '8:12', 'collapsed': True}]
+        array_formulas: Map output cells or ranges to formulas beginning with '=' or
+            ArrayFormulaOptions. Set dynamic=True for spill formulas. Skipped in
+            constant_memory mode. Example: {'D2:D4': '=A2:A4*B2:B4'}.
         ignore_errors: Map non-overlapping cell references or ranges to IgnoreError
             values, e.g. {"A2:A20": "number_stored_as_text"}. Applies once per sheet,
             including in constant_memory mode.

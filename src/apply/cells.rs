@@ -55,18 +55,65 @@ enum HeaderValue<'a> {
     Link(&'a Hyperlink),
     Rich(&'a [RichTextSegment]),
     Checkbox,
+    Array,
     Merge,
 }
 
 #[derive(Clone)]
 pub(crate) struct CellWriteSpan<'a> {
     pub(super) sheet: &'a str,
-    pub(super) option: String,
+    pub(crate) option: String,
     pub(crate) first_row: u32,
-    pub(super) first_col: u16,
+    pub(crate) first_col: u16,
     pub(crate) last_row: u32,
     pub(super) last_col: u16,
     value: HeaderValue<'a>,
+}
+
+impl CellWriteSpan<'_> {
+    pub(crate) fn is_array(&self) -> bool {
+        matches!(self.value, HeaderValue::Array)
+    }
+}
+
+/// Array output cells are inseparable. Check the combined writes of every
+/// frame on this sheet before allowing the writer to populate the rectangle.
+pub(crate) fn check_array_writes(writes: &[CellWriteSpan<'_>]) -> Result<(), String> {
+    if !writes.iter().any(CellWriteSpan::is_array) {
+        return Ok(());
+    }
+    let (arrays, others): (Vec<_>, Vec<_>) = writes.iter().partition(|w| w.is_array());
+    crate::parse::check_disjoint_ranges(
+        "array_formulas",
+        arrays.iter().map(|a| {
+            (
+                a.option.as_str(),
+                (a.first_row, a.first_col, a.last_row, a.last_col),
+            )
+        }),
+    )?;
+    // The writer materialises a zero in every non-anchor cell. Bound the
+    // total allocation per worksheet to the equivalent of one full column.
+    let mut remaining = u64::from(crate::parse::MAX_ROW_1BASED);
+    for a in arrays {
+        let size =
+            u64::from(a.last_row - a.first_row + 1) * u64::from(a.last_col - a.first_col + 1);
+        remaining = remaining.checked_sub(size).ok_or_else(|| {
+            format!(
+                "{} exceeds the worksheet limit of 1048576 array output cells",
+                a.option
+            )
+        })?;
+        if let Some(other) = others.iter().find(|w| {
+            a.first_row <= w.last_row
+                && w.first_row <= a.last_row
+                && a.first_col <= w.last_col
+                && w.first_col <= a.last_col
+        }) {
+            return Err(format!("{} overlaps {}", a.option, other.option));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn cell_writes<'a>(sheet: &'a str, opts: &EffectiveOpts<'a>) -> Vec<CellWriteSpan<'a>> {
@@ -105,6 +152,13 @@ pub(crate) fn cell_writes<'a>(sheet: &'a str, opts: &EffectiveOpts<'a>) -> Vec<C
     }
     for cell in opts.checkboxes.into_iter().flat_map(|m| m.keys()) {
         single(cell, "checkboxes", HeaderValue::Checkbox);
+    }
+    for (address, array) in opts.array_formulas.into_iter().flatten() {
+        add(
+            array.area,
+            format!("array_formulas['{address}']"),
+            HeaderValue::Array,
+        );
     }
     for cell in opts.cells.into_iter().flatten() {
         add(
@@ -194,7 +248,7 @@ pub(crate) fn table_headers<'a>(
                                 ),
                             })
                         }
-                        HeaderValue::Checkbox | HeaderValue::Merge => None,
+                        HeaderValue::Checkbox | HeaderValue::Merge | HeaderValue::Array => None,
                     };
                     text.filter(|s| !s.is_empty()).ok_or_else(|| {
                         format!(

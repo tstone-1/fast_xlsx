@@ -178,6 +178,7 @@ usually answers the question faster than the stub does:
 | Column-keyed mapping | `column_formats` | Column name, or wildcard pattern such as `"price_*"` |
 | Column-keyed mapping | `formula_columns` | The name of the new column the formula fills |
 | Cell-keyed mapping | `cells`, `comments`, `images`, `charts` | An A1-style reference such as `"B7"` |
+| Range-keyed mapping | [`array_formulas`](formulas.md#array-formulas) | Output range or spill anchor |
 | Range-keyed mapping | [`ignore_errors`](sheet-view.md#excel-warning-indicators) | A cell or range such as `"B2:B20"` |
 | List of cell/link tuples | `hyperlinks` | Each tuple starts with a cell reference |
 | Row-keyed mapping | `row_heights` | Row index |

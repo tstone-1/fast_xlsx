@@ -5,21 +5,10 @@ feature gaps and milestones; this file holds the follow-ups behind them. The ups
 numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 `dev-docs/upstream-rust-xlsxwriter.md`.
 
-## Waiting for a rust_xlsxwriter release
+## Follow-ups after rust_xlsxwriter 0.106.0
 
-Each item has a cap, refusal or workaround here that goes when the fix is released and past
-the three-day wait.
-
-- [ ] #232, fixed on `main` (a169f87): raise the trendline caps in
-  `src/apply/charts/series.rs` (polynomial `order` to 6, moving-average `period` to 255), and
-  refuse a period of the row count or more, since Excel then shows no trendline.
-- [ ] #233: remove `types::whole_formula` and the test that pins the doubled brace.
 - [ ] #234: offer the centred fit-to-cell image mode.
-- [ ] #235: nothing to lift; re-pin the messages that quote `{num_rules}`.
 - [ ] #236: add `first_page_number` to `page_setup`.
-- [ ] #237: accept an escaped ampersand before a long header code (`escaped_long_code`).
-- [ ] #238: allow `first_tab` on a sheet that is hidden afterwards, if the crate unhides it.
-- [ ] #239: lift `MAX_PROPERTY_REAL_TEXT` (a float custom property over 22 characters).
 
 ## Needs a look in Excel before it can be decided
 
@@ -57,7 +46,6 @@ refusal is lifted or an upstream issue is filed.
 
 ## Features not exposed yet
 
-- [ ] Array and dynamic array formulas.
 - [ ] Header and footer images in `page_setup` (`&G` is refused until then).
 - [ ] Not possible today: workbook structure protection (the crate writes no
   `<workbookProtection>`).

@@ -237,6 +237,14 @@ pub(crate) struct SheetView {
     pub(crate) hide_unused_rows: Option<bool>,
 }
 
+/// A declared array output rectangle; dynamic arrays may spill further in Excel.
+#[derive(Debug, Clone)]
+pub(crate) struct ArrayFormula {
+    pub(crate) area: (u32, u16, u32, u16),
+    pub(crate) formula: String,
+    pub(crate) dynamic: bool,
+}
+
 /// One worksheet warning to suppress over a validated, inclusive rectangle.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct IgnoredError {
@@ -434,22 +442,6 @@ pub(crate) struct CellWrite {
     pub(crate) header_text: std::cell::RefCell<HashMap<String, Py<pyo3::types::PyString>>>,
     pub(crate) format: Option<HashMap<String, Py<PyAny>>>,
     pub(crate) context: String,
-}
-
-/// The text to hand to the writer for a formula, so that it is written whole.
-///
-/// rust_xlsxwriter 0.105.0 strips one trailing `}` from every formula, as the
-/// end of an array formula's `{=...}` wrapper, also when the formula has no
-/// such wrapper (jmcnamara/rust_xlsxwriter#233). `={1,2}` was written as
-/// `{1,2`, which Excel offers to repair. A second `}` gives the writer one to
-/// strip. Tests pin the written text, so they fail with `}}` once the writer
-/// is fixed; delete this function then.
-pub(crate) fn whole_formula(formula: &str) -> std::borrow::Cow<'_, str> {
-    if formula.ends_with('}') && !formula.starts_with('{') {
-        std::borrow::Cow::Owned(format!("{formula}}}"))
-    } else {
-        std::borrow::Cow::Borrowed(formula)
-    }
 }
 
 /// Whether `formula` holds an array constant such as `{1,2}`: a `{` outside a
@@ -1055,6 +1047,7 @@ pub(crate) struct SheetConfig {
     pub(crate) table_options: Option<TableOptions>,
     pub(crate) row_groups: Option<Vec<OutlineGroup>>,
     pub(crate) column_groups: Option<Vec<OutlineGroup>>,
+    pub(crate) array_formulas: Option<IndexMap<String, ArrayFormula>>,
     pub(crate) ignore_errors: Option<IndexMap<String, IgnoredError>>,
 }
 
@@ -1268,6 +1261,7 @@ define_options! {
     table_options: TableOptions,
     row_groups: Vec<OutlineGroup>,
     column_groups: Vec<OutlineGroup>,
+    array_formulas: IndexMap<String, ArrayFormula>,
     ignore_errors: IndexMap<String, IgnoredError>,
 }
 
@@ -1287,6 +1281,7 @@ pub(crate) const CELL_ADDRESSED_OPTIONS: &[&str] = &[
     "charts",
     "sparklines",
     "pivot_tables",
+    "array_formulas",
     "cells",
 ];
 
@@ -1346,6 +1341,7 @@ impl<'a> EffectiveOpts<'a> {
         self.charts = own.charts.as_ref();
         self.sparklines = own.sparklines.as_ref();
         self.pivot_tables = own.pivot_tables.as_ref();
+        self.array_formulas = own.array_formulas.as_ref();
         self.cells = own.cells.as_ref();
         self.column_widths = sheet_column_widths;
         self

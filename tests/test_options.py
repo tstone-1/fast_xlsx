@@ -58,6 +58,7 @@ SAMPLE_VALUES: dict[str, Any] = {
     "conditional_formats": {"Score": {"type": "data_bar"}},
     "cells": {"E1": "note"},
     "formula_columns": {"Double": "=B{row}*2"},
+    "array_formulas": {"P4:P5": "=B4:B5*2"},
     "merged_ranges": [("F1:G1", "Merged")],
     "hyperlinks": [("H1", "https://example.com")],
     "comments": {"I1": "a note"},

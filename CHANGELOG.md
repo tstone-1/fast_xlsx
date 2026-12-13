@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `array_formulas` writes fixed arrays and dynamic spill formulas in DataFrame
+  exports. Overlapping output ranges raise `ConfigurationError`.
 - `ignore_errors` suppresses specific Excel warning indicators on cells or ranges
   without changing the saved values or formulas.
 - `sheet_view` accepts `hidden_rows`, `hidden_columns`, `default_row_height` and
@@ -17,6 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Readers can still edit the workbook.
 - `page_setup` accepts a single cell or whole columns for `print_area`, column ranges
   such as `'A:B'` for `repeat_columns`, and paper indices 42-47 and 50-118.
+
+### Changed
+
+- Updated rust_xlsxwriter to 0.106.0. Custom numeric document properties now
+  use up to 15 significant digits. For example, `0.12345678901234568` becomes
+  `0.123456789012346`. Large and small finite values such as `1e22` and `1e-21`
+  are accepted, as are literal `_x0041_` sequences in `hyperlink_base`.
+- Polynomial trendlines accept order 6 and moving averages accept periods up
+  to 255. A period at least as large as a known series length previously
+  produced no visible trendline and now raises `ConfigurationError`.
+- Headers and footers accept escaped long codes such as `&&[Page]` as literal text.
+  Single-level outlines record their depth, and collapsed groups with summaries
+  above or to the left mark the summary row or column in both export modes.
 
 ## [1.16.1] - 2026-12-12
 

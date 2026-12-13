@@ -41,14 +41,6 @@ pub(crate) fn apply_sheet_view(worksheet: &mut Worksheet, view: &SheetView) -> R
         }
         None => {}
     }
-    // The crate's flags are the reverse of Excel's settings: "symbols above"
-    // is summary rows *not* below, written as `<outlinePr summaryBelow="0">`.
-    if let Some(below) = view.summary_rows_below {
-        worksheet.group_symbols_above(!below);
-    }
-    if let Some(right) = view.summary_columns_right {
-        worksheet.group_symbols_to_left(!right);
-    }
     if let Some(show) = view.show_zeros {
         // The crate's flag is "hide zeros".
         worksheet.set_hidden_zeroes(!show);

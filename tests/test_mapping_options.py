@@ -62,6 +62,16 @@ def _parts(path: Path) -> dict[str, bytes]:
 class TestNarrowAnnotations:
     """A dict annotated with one member of the value union is accepted."""
 
+    def test_array_formulas(self, tmp_xlsx: str) -> None:
+        """A narrow string mapping works for fixed array formulas."""
+        formulas: dict[str, str] = {"D2:D4": "=B2:B4*2"}
+        xlsxturbo.df_to_xlsx(_frame(), tmp_xlsx, array_formulas=formulas)
+        options: SheetOptions = {"array_formulas": formulas}
+        xlsxturbo.dfs_to_xlsx([(_frame(), "S", options)], tmp_xlsx)
+        xlsxturbo.df_to_xlsx(_frame(), tmp_xlsx, **ExportOptions(array_formulas=formulas).as_kwargs())
+        with zipfile.ZipFile(tmp_xlsx) as workbook:
+            assert b'<f t="array" ref="D2:D4">B2:B4*2</f>' in workbook.read("xl/worksheets/sheet1.xml")
+
     def test_ignore_errors(self, tmp_xlsx: str) -> None:
         """A read-only mapping with a single literal value works through all interfaces."""
         rules: MappingProxyType[str, Literal["formula_error"]] = MappingProxyType({"A2": "formula_error"})

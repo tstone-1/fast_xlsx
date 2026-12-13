@@ -131,6 +131,24 @@ throwaway worktree, never the repo:
    registry copy the same day, and every gate ran again in the repo. That variable overrides
    the minimum publish age for one command.
 
+While the locked release is still inside the window, a plain `cargo update` can
+reject it even though locked builds work. Leave the reviewed package locked
+and check every other registry package under the usual age rule. For example,
+with rust_xlsxwriter 0.106.0, run this from the repository root in Python 3.11+:
+
+```python
+import subprocess
+import tomllib
+
+with open("Cargo.lock", "rb") as lock:
+    packages = tomllib.load(lock)["package"]
+others = [
+    f"{p['name']}@{p['version']}" for p in packages
+    if "source" in p and p["name"] != "rust_xlsxwriter"
+]
+subprocess.run(["cargo", "update", *others], check=True)
+```
+
 Building runs the new crate's code on the building machine early, which is what the window exists
 to delay: check first that it has no `build.rs` and no new required dependencies.
 Regenerate `THIRD-PARTY-LICENSES.md` after the registry update, not from the worktree:

@@ -10,9 +10,6 @@ Rows are grouped before any frame is written. A ``constant_memory`` worksheet
 writes each ``<row>`` to disk when the next row starts, and a group set after
 that point would be accepted without an error and lost; every row test
 therefore runs in both export modes.
-
-Two rust_xlsxwriter 0.105.0 defects are pinned here by tests that fail once the
-crate is fixed (``TestCrateDefects``). Neither changes what Excel shows.
 """
 
 from __future__ import annotations
@@ -160,15 +157,20 @@ class TestRowGroupsMatchExcel:
         theirs = native("outline_rows_summary_above.xlsx")
         expected = '<sheetPr><outlinePr summaryBelow="0"/></sheetPr>'
         assert element(ours, "sheetPr") == element(theirs, "sheetPr") == expected
-        # Levels and hidden rows agree; the button row differs (TestCrateDefects).
-        def strip(rows: dict[int, dict[str, str]]) -> dict[int, dict[str, str]]:
-            return {r: {k: v for k, v in a.items() if k != "collapsed"} for r, a in rows.items()}
-
-        assert strip(outline_rows(ours)) == strip(outline_rows(theirs))
+        expected_rows = outline_rows(theirs)
+        assert expected_rows[8]["collapsed"] == "1"
+        assert "collapsed" not in expected_rows[11]
+        # #231: 0.106.0 adds the correct marker but retains the trailing one.
+        expected_rows[11]["collapsed"] = "1"
+        assert outline_rows(ours) == expected_rows
 
     def test_summary_columns_left(self, tmp_path: Path) -> None:
         """``summary_columns_right=False`` writes Excel's attribute for buttons left of a group."""
-        ours = write(tmp_path, letters(), column_groups=["C:D"], sheet_view={"summary_columns_right": False})
+        ours = write(
+            tmp_path, letters(), column_groups=FIXTURE_COLUMN_GROUPS, sheet_view={"summary_columns_right": False}
+        )
+        cols = element(ours, "cols") or ""
+        assert re.findall(r'<col min="(\d+)" [^>]*collapsed="1"', cols) == ["2", "5"]
         assert element(ours, "sheetPr") == '<sheetPr><outlinePr summaryRight="0"/></sheetPr>'
 
 
@@ -377,43 +379,25 @@ class TestRefused:
         assert rows[6] == {"outlineLevel": "1"}
 
 
-class TestCrateDefects:
-    """rust_xlsxwriter 0.105.0 behaviour that differs from Excel's file; each test fails once fixed.
-
-    Neither difference changes what Excel shows: a screenshot of both files and
-    Excel's own collapse and expand were compared on 2026-12-11. When one of
-    these tests fails, the crate was fixed: compare with Excel's fixture again
-    and delete the test.
-    """
+class TestSingleLevelOutline:
+    """One grouping level is enough to set the sheet maximum."""
 
     @MODES
-    def test_one_level_outline_has_no_outline_level_row(self, tmp_path: Path, constant_memory: bool) -> None:
-        """Groups one level deep leave ``outlineLevelRow`` out; Excel writes 1.
-
-        The crate records the deepest level only when a row had settings before
-        it was grouped.
+    def test_outline_level_row(self, tmp_path: Path, constant_memory: bool) -> None:
+        """Both export modes record the first level.
 
         Args:
             tmp_path: pytest's per-test temporary directory.
             constant_memory: The export mode under test.
         """
         ours = write(tmp_path, numbers(), row_groups=["3:6"], constant_memory=constant_memory)
-        assert format_attribute(ours, "outlineLevelRow") is None
+        assert format_attribute(ours, "outlineLevelRow") == "1"
 
-    def test_one_level_outline_has_no_outline_level_col(self, tmp_path: Path) -> None:
+    def test_outline_level_col(self, tmp_path: Path) -> None:
         """The same for columns: Excel's outline_columns.xlsx has ``outlineLevelCol="1"``."""
         ours = write(tmp_path, letters(), column_groups=FIXTURE_COLUMN_GROUPS)
-        assert format_attribute(ours, "outlineLevelCol") is None
+        assert format_attribute(ours, "outlineLevelCol") == "1"
         assert format_attribute(native("outline_columns.xlsx"), "outlineLevelCol") == "1"
-
-    def test_collapsed_button_row_with_summary_above(self, tmp_path: Path) -> None:
-        """With the summary above, Excel marks the row above a collapsed group; the crate the row below."""
-        ours = outline_rows(
-            write(tmp_path, numbers(), row_groups=FIXTURE_ROW_GROUPS, sheet_view={"summary_rows_below": False})
-        )
-        theirs = outline_rows(native("outline_rows_summary_above.xlsx"))
-        assert (theirs[8].get("collapsed"), theirs[11].get("collapsed")) == ("1", None)
-        assert (ours[8].get("collapsed"), ours[11].get("collapsed")) == (None, "1")
 
 
 # ---------------------------------------------------------------------------

@@ -195,6 +195,37 @@ fn parse_a1(cell_ref: &str, allow_anchors: bool) -> Result<(u32, u16), String> {
     Ok((row, col))
 }
 
+/// Sweep row boundaries, keeping the active, disjoint column intervals ordered.
+/// Even a full-sheet range costs two events. End events precede starts on the
+/// same row so adjacent ranges never conflict.
+pub(crate) fn check_disjoint_ranges<'a>(
+    context: &str,
+    ranges: impl Iterator<Item = (&'a str, (u32, u16, u32, u16))>,
+) -> Result<(), String> {
+    let mut events = Vec::new();
+    for (address, (top, left, bottom, right)) in ranges {
+        events.push((top, true, left, right, address));
+        events.push((bottom + 1, false, left, right, address));
+    }
+    events.sort_unstable();
+    let mut active = std::collections::BTreeMap::new();
+    for (_, start, left, right, address) in events {
+        if !start {
+            active.remove(&left);
+            continue;
+        }
+        // If the rightmost candidate ends before our start, all earlier
+        // disjoint intervals must also end before our start.
+        if let Some((_, &(end, other))) = active.range(..=right).next_back() {
+            if end >= left {
+                return Err(format!("{context}: '{address}' and '{other}' overlap"));
+            }
+        }
+        active.insert(left, (right, address));
+    }
+    Ok(())
+}
+
 /// Parse a cell range like "A1:D1" into (first_row, first_col, last_row, last_col) - 0-based
 pub(crate) fn parse_cell_range(range_str: &str) -> Result<(u32, u16, u32, u16), String> {
     parse_range_with(range_str, parse_cell_ref)
