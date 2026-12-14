@@ -620,6 +620,19 @@ The writer marks `last + 1` before checking the summary side. Keep the final-cel
 restriction until the writer can omit that marker for these summary positions.
 No visible Excel defect was observed for the extra marker inside the grid.
 
+Upstream commit 07ab2acb fixes #244 at the sheet boundary. A standalone check
+passed both last-row and last-column calls and both controls one position earlier.
+For rows 9:10 with summaries above, the saved XML at that commit still marks rows 8 and 11.
+
+Upstream commit ccffd93 (2026-12-14) removes the extra marker. A standalone program
+built against it and against the v0.106.0 tag gave, for rows 9:10 with summaries above,
+a marker on row 8 only (0.106.0: rows 8 and 11), and for columns I:J with summaries to
+the left, a marker on column 8 only (0.106.0: columns 8 and 11). A constant-memory
+sheet gave the same rows. The default below and right output is the same in both builds.
+For rows 1:2 with summaries above, ccffd93 writes no `collapsed` marker at all, where
+0.106.0 marked row 3. These results come from the saved XML; the files were not opened
+in Excel. Check the boundary and the extra marker separately when upgrading.
+
 ## Chart titles and combined scatter charts
 
 Reproduced with rust_xlsxwriter 0.105.0 and af9a3ff in standalone Rust programs.
