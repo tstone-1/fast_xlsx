@@ -7,8 +7,20 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 
 ## Waiting for rust_xlsxwriter
 
-- [ ] [#244](https://github.com/jmcnamara/rust_xlsxwriter/issues/244): recheck collapsed
-  groups at the final row or column with summaries above or left before relaxing the limit.
+- [ ] [#244](https://github.com/jmcnamara/rust_xlsxwriter/issues/244): when the release with
+  07ab2acb (the boundary fix) and ccffd93 (no extra marker) is out, open in Excel collapsed
+  groups at the final row and column with summaries above or left, and rows 1:2 and columns
+  A:B collapsed with summaries above or left. ccffd93 writes no `collapsed` marker for a
+  group that starts in the first row or column, so compare each with a workbook Excel wrote
+  for the same groups (none exists yet for rows 1:2 or columns A:B). Then drop the final-cell
+  refusal in `check_outline_groups` and the extra-marker handling in
+  `tests/test_outline_groups.py`.
+- [ ] [#246](https://github.com/jmcnamara/rust_xlsxwriter/issues/246): direct row output.
+  The maintainer builds it himself, so the fork's API is not the one to compare against.
+  When it ships, measure peak temporary disk use and the time to the first byte written to a
+  file-like output against `constant_memory=True` on the current release. A save to a path
+  still goes through the temporary file and rename in `src/workbook.rs`, so the gain there
+  is only the per-sheet temporary files.
 - [ ] [#245](https://github.com/jmcnamara/rust_xlsxwriter/issues/245): verify secondary
   bar chart axis scaling in the saved XML before allowing custom secondary axes.
 
@@ -36,6 +48,15 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 - [ ] Image and textbox `alt_text` over 255 UTF-16 units is dropped by the crate without an
   error. Comments refuse it.
 - [ ] `FrameOverlapError` still has `FileError` as a parent for compatibility.
+
+## Checks in Excel still owed
+
+- [ ] Dynamic arrays after Excel recalculates. `tests/test_array_formulas.py` reads the XML
+  only, and no workbook in `tests/excel_native/` has an array formula. Export a spill formula
+  with a clear range and again with a blocked cell, open both in Excel, then clear the
+  obstruction and reopen; compare with workbooks Excel wrote for the same formulas. Also
+  check that the zeros cached in a fixed array are recalculated on open. This verifies the
+  `#SPILL!` and result claims in `docs/formulas.md`.
 
 ## Housekeeping
 
