@@ -49,15 +49,6 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
   error. Comments refuse it.
 - [ ] `FrameOverlapError` still has `FileError` as a parent for compatibility.
 
-## Checks in Excel still owed
-
-- [ ] Dynamic arrays after Excel recalculates. `tests/test_array_formulas.py` reads the XML
-  only, and no workbook in `tests/excel_native/` has an array formula. Export a spill formula
-  with a clear range and again with a blocked cell, open both in Excel, then clear the
-  obstruction and reopen; compare with workbooks Excel wrote for the same formulas. Also
-  check that the zeros cached in a fixed array are recalculated on open. This verifies the
-  `#SPILL!` and result claims in `docs/formulas.md`.
-
 ## Housekeeping
 
 - [ ] File the upstream findings that have no visible fault yet, once one is shown: the two
