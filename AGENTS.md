@@ -183,7 +183,7 @@ Full text: [dev-docs/python-versions.md](dev-docs/python-versions.md#a-new-cpyth
 - *Declaring a new CPython is the trove classifier plus a `docs/stability.md` row, no code* -- never add a `t` row to that table; a CI leg waits for pandas wheels, and for 3.15 it also needed polars 2.
 - *The `abi3` wheel does not cover free-threaded builds* -- `3.14t` falls back to the sdist; do not promise free-threaded support without asking.
 - *`df_to_xlsx` and `dfs_to_xlsx` detach for the save* -- `convert_csv` already runs inside `csv_to_xlsx`'s detach, do not wrap it again.
-- *`TestSaveReleasesTheGil` is the only guard for the detach, per call site* -- widen its threshold if it flakes, never delete it; it skips under `XLSXTURBO_COVERAGE`.
+- *`TestSaveReleasesTheGil` is the only guard for the detach, per call site* -- never delete it; it skips under `XLSXTURBO_COVERAGE`. Widen the 0.80 threshold only for failures between 0.80 and 0.95; a ratio near or above 1.0 is a runner that gave the threads no parallel cores (1.07x once on hosted Windows, 2026-12-18, a commit that changed only `ci.yml`), and no threshold that can still fail would pass it, so re-run the job.
 
 ### Output is deterministic except for one part, and the obvious measurement says otherwise
 
