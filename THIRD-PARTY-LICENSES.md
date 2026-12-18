@@ -942,7 +942,7 @@ DEALINGS IN THE SOFTWARE.
 
 Applies to:
 
-- [indexmap 2.14.2](https://github.com/indexmap-rs/indexmap)
+- [indexmap 2.15.0](https://github.com/indexmap-rs/indexmap)
 
 ```text
 Copyright (c) 2016--2017
