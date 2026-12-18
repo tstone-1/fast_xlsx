@@ -28,9 +28,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Builds on every PR so a broken link or a page missing from the nav fails
-  # review rather than the deploy. `--strict` is what makes that true: without
-  # it MkDocs downgrades both to warnings and exits 0.
+  # Builds on every PR so a broken link fails review rather than the deploy.
+  # `--strict` is what makes that true: without it Zensical reports a link to a
+  # missing page or anchor as a warning and exits 0. A page missing from the nav
+  # is not a warning at all; tests/test_docs_site.py catches that one.
   build:
     name: Build site
     runs-on: ubuntu-latest
@@ -47,7 +48,7 @@ jobs:
           pip install -r requirements-docs.txt
 
       - name: Build
-        run: mkdocs build --strict
+        run: zensical build --strict
 
       - name: Check nothing untracked was staged for publication
         # The workflow checks out only tracked files, so this cannot fail here --

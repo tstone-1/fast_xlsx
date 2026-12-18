@@ -35,7 +35,7 @@
   *A declared version range is only supported at the end CI installs* -- pandas 2 and polars 1 are each covered only by a layered `requirements-test-<package><major>.txt` leg; `OLDER_MAJOR_LEGS` in `tests/test_ci_config.py` fails on a two-major range without one. Dependabot must not scan them: [dev-docs/testing.md](dev-docs/testing.md).
 
 - *The release smoke test runs `pytest tests/` outside the checkout* -- a test that reads repository files must skip via `repo_checkout_available()`; reproduce the job before tagging. Full text: [dev-docs/build-and-release.md](dev-docs/build-and-release.md#the-release-smoke-test-runs-outside-the-checkout).
-- Standard local checks: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --release`, `maturin develop --release`, then `pytest tests/`, then `mkdocs build --strict` when anything under `docs/` moved (needs `uv pip install -r requirements-docs.txt` into the venv once; the `dev` extras deliberately do not carry it). `BUILD.md`'s Pre-Push Checklist is the CI-verbatim list; this line is the short form.
+- Standard local checks: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --release`, `maturin develop --release`, then `pytest tests/`, then `zensical build --strict` when anything under `docs/` moved (needs `uv pip install -r requirements-docs.txt` into the venv once; the `dev` extras deliberately do not carry it). `BUILD.md`'s Pre-Push Checklist is the CI-verbatim list; this line is the short form.
 - *`tests/test_build_is_current.py` fails when the built extension is older than any Rust source, `Cargo.toml`, `Cargo.lock` or `pyproject.toml`* -- a stale `.so` measures the wrong code without erroring; run `maturin develop --release`. Full text: [dev-docs/testing.md](dev-docs/testing.md#a-stale-build-fails-the-suite).
 - *Reading a workbook back is not opening it in Excel* -- openpyxl and the XML passed a one-bound `decimal` validation that Excel refused for ten months; check in Excel with `scripts/excel_open_check.ps1 -Control <good.xlsx> <files>`, which also prints the dialog a refused file shows; exit 2 means the check was inconclusive, including `BUSY` and `UNAVAILABLE`. Full text: [dev-docs/testing.md](dev-docs/testing.md#reading-a-workbook-back-is-not-opening-it-in-excel).
 - Plain `cargo test` must work outside maturin. Keep `pyo3/extension-module` enabled through `pyproject.toml` / maturin, not directly in `Cargo.toml`.
@@ -200,7 +200,8 @@ Full text: [dev-docs/python-versions.md](dev-docs/python-versions.md#a-new-cpyth
 - *Unreleased work goes under `## [Unreleased]`, never `## [X.Y.Z] - Unreleased`* -- `release-notes.sh` matches the version heading as a prefix, so the second form publishes a Release whose notes say Unreleased with exit 0; `TestChangelogHeadings` refuses it. This repo's rule wins over the cross-repo note. Full text: [dev-docs/changelog.md](dev-docs/changelog.md#unreleased-work-goes-under-unreleased).
 - Before commit or push, follow the `BUILD.md` checklist.
 
-- *docs/ is published wholesale* -- internal files there must be in `mkdocs.yml`'s `exclude_docs`; `--strict` does not catch a leak; never `mkdocs gh-deploy` by hand. Full text: [dev-docs/docs-site.md](dev-docs/docs-site.md).
+- *docs/ is published wholesale* -- internal files there must be in `mkdocs.yml`'s `exclude_docs`; `--strict` does not catch a leak; never deploy the site by hand. Full text: [dev-docs/docs-site.md](dev-docs/docs-site.md#docs-is-published-wholesale--mind-what-is-sitting-in-it).
+- *Zensical builds the site from `mkdocs.yml`; `variant: classic` keeps the Material look* -- measured differences, `--strict`: [dev-docs/docs-site.md](dev-docs/docs-site.md#zensical-builds-the-site).
 
 ### Two CLIs, one interface
 

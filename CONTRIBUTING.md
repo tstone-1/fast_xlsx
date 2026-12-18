@@ -63,15 +63,15 @@ If you change the `dev` dependencies, run `uv lock` -- the lockfile is tracked.
 
 ## Documentation
 
-The site under `docs/` is MkDocs Material, published to GitHub Pages from `main` by
+The site under `docs/` is built by Zensical from `mkdocs.yml`, published to GitHub Pages from `main` by
 `.github/workflows/docs.yml`. Its dependencies are pinned separately in
 `requirements-docs.txt`, because building the site needs neither Rust nor the compiled
 extension:
 
 ```bash
 uv pip install -r requirements-docs.txt
-uv run --no-sync mkdocs serve          # live preview on http://127.0.0.1:8000
-uv run --no-sync mkdocs build --strict # what CI runs; fails on a broken link or an orphan page
+uv run --no-sync zensical serve          # live preview on http://localhost:8000
+uv run --no-sync zensical build --strict # what CI runs; fails on a link to a missing page or anchor
 ```
 
 Two things to know before editing:
@@ -79,7 +79,7 @@ Two things to know before editing:
 - **`docs/capability-matrix.md` is generated.** Never edit it by hand. Regenerate with
   `uv run --no-sync python scripts/gen_capability_matrix.py --write`; `tests/test_capability_matrix.py`
   fails if the committed page is stale.
-- **Do not run `mkdocs gh-deploy`.** Deployment happens only from the workflow, which
+- **Do not deploy the site by hand** (`mkdocs gh-deploy` or a copy of `site/`). Deployment happens only from the workflow, which
   builds from a clean checkout. A local deploy would publish whatever untracked files
   happen to be sitting in your `docs/` directory. `mkdocs.yml`'s `exclude_docs` names the
   ones that are known about, and `tests/test_docs_site.py` checks that list stays in step

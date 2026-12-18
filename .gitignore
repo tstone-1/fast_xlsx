@@ -32,16 +32,17 @@ Thumbs.db
 .claude/
 
 # Local-only agent artifacts — must NOT leak into this public repo.
-# These live under docs/, which mkdocs publishes wholesale, so they are also
+# These live under docs/, which the site build publishes wholesale, so they are also
 # listed in mkdocs.yml's `exclude_docs`. tests/test_docs_site.py asserts the two
 # lists agree — an entry added here and not there would be published by a local
-# `mkdocs build`.
+# `zensical build`.
 docs/reviews/
 docs/strategic-recommendations-plan.md
 agent-memory-audit*.csv
 
-# Built documentation site
+# Built documentation site, and Zensical's build cache
 site/
+/.cache/
 
 # proptest's saved failure seeds.
 #

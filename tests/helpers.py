@@ -43,7 +43,7 @@ def repo_checkout_available() -> bool:
     """Whether these tests can read repository files, not just the package.
 
     Most of this suite exercises the installed ``xlsxturbo`` package and works
-    anywhere. A few modules instead audit *repository* artifacts -- the MkDocs
+    anywhere. A few modules instead audit *repository* artifacts -- the docs site
     config, the generated capability matrix, the generator script -- and those
     files exist only in a source checkout.
 

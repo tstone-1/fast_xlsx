@@ -48,7 +48,7 @@ updates:
   #
   # The shipped wheel has no runtime dependencies, so what this tracks is the
   # `[project.optional-dependencies] dev` group, the build backend, and the
-  # pinned MkDocs stack. Note that uv.lock is tracked but is NOT updated by
+  # pinned Zensical stack. Note that uv.lock is tracked but is NOT updated by
   # Dependabot -- run `uv lock` after merging one of these, as AGENTS.md
   # requires when dev deps change. requirements-docs.txt has no lockfile; its
   # pins are the lock.

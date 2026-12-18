@@ -89,14 +89,15 @@ cargo audit --deny warnings
 bash .github/scripts/check-action-pins.sh
 
 # 12. Documentation site builds                      (CI: Docs / Build site)
-mkdocs build --strict
+zensical build --strict
 ```
 
 Step 12 needs the documentation dependencies in the venv, which the `dev` extras do not
-carry: `uv pip install -r requirements-docs.txt`. Nothing else runs `mkdocs` locally, so
-until it was added here a broken link or a page missing from the nav was found by CI
-after the push — three factual errors sat on `docs/api-reference.md` that way. `--strict`
-is the whole point: without it MkDocs downgrades both to warnings and exits 0.
+carry: `uv pip install -r requirements-docs.txt`. Nothing else builds the site locally, so
+until it was added here a broken link was found by CI after the push — three factual
+errors sat on `docs/api-reference.md` that way. `--strict` is the whole point: without it
+Zensical reports a link to a missing page or anchor as a warning and exits 0. A page
+missing from the nav is caught by `tests/test_docs_site.py`, not by the build.
 
 Steps 5-8 run tools from the project-local `.venv`, whose executables live in
 `Scripts/` on Windows and `bin/` on macOS/Linux. This repo is worked on from both, so

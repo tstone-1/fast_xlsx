@@ -54,6 +54,3 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 - [ ] File the upstream findings that have no visible fault yet, once one is shown: the two
   silent sheet-state fixes, the unescaped alt texts of a table, a total label written beside a
   total function.
-- [ ] Material for MkDocs reaches end of life on 2027-05-05 (`mkdocs build` with 9.8.2 prints
-  this); its successor is Zensical, which reads an existing `mkdocs.yml`. Move the docs site
-  before that date and compare the built HTML of every page with the current site.

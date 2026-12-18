@@ -1,15 +1,15 @@
-"""Guards on the MkDocs site configuration.
+"""Guards on the documentation site configuration (`mkdocs.yml`, built by Zensical).
 
 Two failure modes are worth catching mechanically rather than at review time:
 
-- A page added under ``docs/`` and never linked from the nav is invisible. MkDocs'
-  ``--strict`` catches that in CI, but only once the docs workflow runs; this
-  catches it in the ordinary test run.
+- A page added under ``docs/`` and never linked from the nav is invisible, and
+  no build catches it: ``zensical build --strict`` passes it, as
+  ``mkdocs build --strict`` did. This module is the only check for it.
 - A file that is deliberately untracked -- an internal planning memo, review
-  notes -- is still published by ``mkdocs build``, because MkDocs publishes the
+  notes -- is still published by ``zensical build``, which publishes the
   whole of ``docs/`` and knows nothing about git. The deploy itself is safe (the
   workflow builds from a clean checkout, which has no untracked files), but a
-  local build or a stray ``mkdocs gh-deploy`` would leak them. That was verified
+  local build deployed by hand would leak them. That was verified
   by removing one ``exclude_docs`` entry: the memo appeared in ``site/`` and
   ``--strict`` still exited 0, so strict mode alone does not cover it.
 
@@ -156,7 +156,7 @@ class TestDocsSite:
     def test_gitignored_docs_are_excluded_from_the_site(self) -> None:
         """A file too private to commit must not be published by a local build.
 
-        This is the leak guard. MkDocs publishes everything under docs/, so an
+        This is the leak guard. The site build publishes everything under docs/, so an
         untracked file present in a working copy is published unless named in
         `exclude_docs`.
         """
@@ -169,7 +169,7 @@ class TestDocsSite:
         unguarded = [entry for entry in ignored if entry not in excluded]
         assert not unguarded, (
             f"{len(unguarded)} gitignored docs path(s) are absent from mkdocs.yml's "
-            f"exclude_docs, so `mkdocs build` would publish them: {unguarded}"
+            f"exclude_docs, so `zensical build` would publish them: {unguarded}"
         )
 
     def test_exclude_docs_entries_are_not_stale(self) -> None:
@@ -191,6 +191,77 @@ class TestDocsSite:
         assert not stale, (
             f"exclude_docs names {len(stale)} path(s) that neither exist nor are "
             f"gitignored: {stale}"
+        )
+
+
+DOCS_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "docs.yml"
+DOCS_REQUIREMENTS = REPO_ROOT / "requirements-docs.txt"
+BUILD_MD = REPO_ROOT / "BUILD.md"
+DOCS_BUILD_COMMAND = "zensical build --strict"
+
+
+def _workflow_run_lines() -> list[str]:
+    """Every command line the docs workflow runs, comments and blank lines dropped."""
+    jobs = yaml.safe_load(DOCS_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    lines: list[str] = []
+    for job in jobs.values():
+        for step in job.get("steps", []):
+            for line in str(step.get("run", "")).splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    lines.append(line)
+    assert lines, "docs.yml runs no commands; the checks below would inspect nothing"
+    return lines
+
+
+class TestTheSiteIsBuiltByZensical:
+    """CI, the local checklist and the pinned dependencies name one build tool.
+
+    Material for MkDocs reaches end of life on 2027-05-05 and the site moved to
+    Zensical (dev-docs/docs-site.md). A half-done move is quiet: CI building with
+    one tool while BUILD.md tells contributors to run the other, or the
+    requirements still installing the old stack, each passes every other check.
+    """
+
+    def test_the_workflow_builds_with_zensical_in_strict_mode(self) -> None:
+        """Without `--strict` a link to a missing page or anchor is only a warning."""
+        builds = [line for line in _workflow_run_lines() if line.split()[0] in ("zensical", "mkdocs")]
+        assert builds == [DOCS_BUILD_COMMAND], (
+            f"docs.yml must build the site with exactly `{DOCS_BUILD_COMMAND}`, "
+            f"found {builds}"
+        )
+
+    def test_build_md_runs_the_command_ci_runs(self) -> None:
+        """The Pre-Push Checklist is the CI-verbatim list; step 12 is the docs build."""
+        lines = [line.strip() for line in BUILD_MD.read_text(encoding="utf-8").splitlines()]
+        assert DOCS_BUILD_COMMAND in lines, (
+            f"BUILD.md has no line `{DOCS_BUILD_COMMAND}`, so the local checklist "
+            "no longer runs what the Docs workflow runs"
+        )
+        stale = [line for line in lines if line.startswith("mkdocs build")]
+        assert not stale, f"BUILD.md still runs the retired MkDocs build: {stale}"
+
+    def test_requirements_pin_zensical_and_not_the_retired_stack(self) -> None:
+        """An exact pin keeps a release from changing the site between preview and deploy."""
+        names = {}
+        for line in DOCS_REQUIREMENTS.read_text(encoding="utf-8").splitlines():
+            line = line.split("#", 1)[0].strip()
+            if line:
+                name, _, version = line.partition("==")
+                names[name.strip().lower()] = version.strip()
+        assert names, "requirements-docs.txt lists no packages"
+        assert names.get("zensical"), (
+            f"requirements-docs.txt must pin zensical exactly, found {names}"
+        )
+        retired = sorted({"mkdocs", "mkdocs-material"} & set(names))
+        assert not retired, f"requirements-docs.txt still installs {retired}"
+
+    def test_the_classic_variant_keeps_the_material_look(self) -> None:
+        """Without it Zensical switches fonts, logo and icons to its modern variant."""
+        theme = _load_config()["theme"]
+        assert theme.get("variant") == "classic", (
+            "mkdocs.yml's theme has no `variant: classic`; Zensical would publish "
+            f"the site in its modern look (theme: {theme})"
         )
 
 

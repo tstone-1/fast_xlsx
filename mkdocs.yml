@@ -6,8 +6,12 @@ repo_name: tstone-1/xlsxturbo
 edit_uri: edit/main/docs/
 copyright: MIT licensed
 
+# Zensical builds this site from this file (dev-docs/docs-site.md). `variant: classic`
+# keeps the Material for MkDocs look -- Roboto fonts and Material icons; without it
+# Zensical switches to its own "modern" fonts, logo and icons.
 theme:
   name: material
+  variant: classic
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
