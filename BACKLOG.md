@@ -54,3 +54,21 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 - [ ] File the upstream findings that have no visible fault yet, once one is shown: the two
   silent sheet-state fixes, the unescaped alt texts of a table, a total label written beside a
   total function.
+
+## Tests
+
+- [ ] `TestSaveReleasesTheGil` (`tests/test_concurrency.py`) reported 1.07x on hosted Windows
+  on 2026-12-18, for a commit that changed only `ci.yml`. The test times the same work on one
+  and on four threads, best of three each, and needs more than 1.25x (`parallel < serial *
+  0.80`). Reference runs: about 1.00x with the GIL held, about 2.33x with it released. The
+  failure message then says "The archive write is not running without the GIL", but a low
+  ratio can also come from a regression in the detach, a runner with too few cores, other
+  load on the runner, a slow or busy disk, build instrumentation, or noise.
+  - On failure, print all six timings with median and spread; the available cores, the CPU
+    affinity and any CPU quota; CPU time against wall time; OS, Python version and build
+    configuration.
+  - Use one ratio in both places: the JUnit property records `parallel / serial`, the
+    message prints `serial / parallel`.
+  - Later, split it in two: a functional test that checks another Python thread makes
+    progress while the native write runs, and a performance test for how well parallel
+    exports scale. Keep the 1.25x threshold until then.
