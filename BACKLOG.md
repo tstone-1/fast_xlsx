@@ -57,6 +57,11 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 
 ## Tests
 
+- [ ] With the [rust_xlsxwriter I/O fix](https://github.com/jmcnamara/rust_xlsxwriter/commit/cc2f38855438267220a7c9835e838d9b6faa8c00),
+  let a `constant_memory` sheet create its temporary file, then force a row flush to fail.
+  Exercise both a flush triggered by writing the next row and one triggered by the final
+  save. In each case, check that Python raises `FileError` with the underlying OS error
+  and that an existing destination file stays byte-for-byte unchanged.
 - [ ] `TestSaveReleasesTheGil` (`tests/test_concurrency.py`) reported 1.07x on hosted Windows
   on 2026-12-18, for a commit that changed only `ci.yml`. The test times the same work on one
   and on four threads, best of three each, and needs more than 1.25x (`parallel < serial *
@@ -67,8 +72,10 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
   - On failure, print all six timings with median and spread; the available cores, the CPU
     affinity and any CPU quota; CPU time against wall time; OS, Python version and build
     configuration.
-  - Use one ratio in both places: the JUnit property records `parallel / serial`, the
-    message prints `serial / parallel`.
+  - Print `parallel / serial` in the failure message to match the JUnit ratio and the
+    0.80 threshold. Label `serial / parallel` separately as speedup. Correct the triage
+    example in `AGENTS.md`: 0.449 s parallel and 0.481 s serial give a ratio of 0.93
+    and a speedup of 1.07x.
   - Later, split it in two: a functional test that checks another Python thread makes
     progress while the native write runs, and a performance test for how well parallel
     exports scale. Keep the 1.25x threshold until then.
