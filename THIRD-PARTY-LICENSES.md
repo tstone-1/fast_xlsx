@@ -1660,7 +1660,7 @@ authorization of the copyright holder.
 
 Applies to:
 
-- [zlib-rs 0.6.9](https://github.com/trifectatechfoundation/zlib-rs)
+- [zlib-rs 0.6.10](https://github.com/trifectatechfoundation/zlib-rs)
 
 ```text
 (C) 2024 Trifecta Tech Foundation 

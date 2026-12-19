@@ -1,5 +1,6 @@
 //! Shared worksheet cell writers.
 
+use crate::convert::ConvertError;
 use crate::parse::{
     is_excel_date_serial, naive_date_to_excel, naive_datetime_to_excel, NaiveDate, NaiveDateTime,
     NaiveTime,
@@ -88,6 +89,17 @@ impl WrittenAs {
     }
 }
 
+/// Advancing a constant-memory sheet to the next row can fail while
+/// flushing the previous row to its temporary file.
+pub(crate) fn write_error(context: String, error: XlsxError) -> ConvertError {
+    match error {
+        XlsxError::IoError(io) => {
+            ConvertError::File(crate::errors::FileFailure::from_io(context, &io))
+        }
+        other => ConvertError::Config(format!("{context}: {other}")),
+    }
+}
+
 /// Write a string to a cell, applying column format if provided.
 fn write_str(
     worksheet: &mut Worksheet,
@@ -95,7 +107,7 @@ fn write_str(
     col: u16,
     val: impl Into<String>,
     fmt: Option<&Format>,
-) -> Result<(), String> {
+) -> Result<(), ConvertError> {
     let s = val.into();
     if let Some(f) = fmt {
         worksheet.write_string_with_format(row, col, &s, f)
@@ -103,7 +115,12 @@ fn write_str(
         worksheet.write_string(row, col, &s)
     }
     .map(|_| ())
-    .map_err(|e| format!("Failed to write text at row {}, col {}: {}", row, col, e))
+    .map_err(|e| {
+        write_error(
+            format!("Failed to write text at row {}, col {}", row, col),
+            e,
+        )
+    })
 }
 
 /// Write a number to a cell, applying column format if provided.
@@ -113,14 +130,19 @@ fn write_num(
     col: u16,
     val: f64,
     fmt: Option<&Format>,
-) -> Result<(), String> {
+) -> Result<(), ConvertError> {
     if let Some(f) = fmt {
         worksheet.write_number_with_format(row, col, val, f)
     } else {
         worksheet.write_number(row, col, val)
     }
     .map(|_| ())
-    .map_err(|e| format!("Failed to write number at row {}, col {}: {}", row, col, e))
+    .map_err(|e| {
+        write_error(
+            format!("Failed to write number at row {}, col {}", row, col),
+            e,
+        )
+    })
 }
 
 /// Write a boolean to a cell, applying column format if provided.
@@ -130,14 +152,19 @@ fn write_bool(
     col: u16,
     val: bool,
     fmt: Option<&Format>,
-) -> Result<(), String> {
+) -> Result<(), ConvertError> {
     if let Some(f) = fmt {
         worksheet.write_boolean_with_format(row, col, val, f)
     } else {
         worksheet.write_boolean(row, col, val)
     }
     .map(|_| ())
-    .map_err(|e| format!("Failed to write boolean at row {}, col {}: {}", row, col, e))
+    .map_err(|e| {
+        write_error(
+            format!("Failed to write boolean at row {}, col {}", row, col),
+            e,
+        )
+    })
 }
 
 /// Write an integer, falling back to string for values beyond f64 precision.
@@ -147,7 +174,7 @@ fn write_int(
     col: u16,
     val: i64,
     fmt: Option<&Format>,
-) -> Result<WrittenAs, String> {
+) -> Result<WrittenAs, ConvertError> {
     if int_fits_f64(val.unsigned_abs()) {
         write_num(worksheet, row, col, val as f64, fmt).map(|()| WrittenAs::Number)
     } else {
@@ -161,7 +188,7 @@ fn write_uint(
     col: u16,
     val: u64,
     fmt: Option<&Format>,
-) -> Result<WrittenAs, String> {
+) -> Result<WrittenAs, ConvertError> {
     if int_fits_f64(val) {
         write_num(worksheet, row, col, val as f64, fmt).map(|()| WrittenAs::Number)
     } else {
@@ -176,7 +203,7 @@ fn write_float(
     col: u16,
     val: f64,
     fmt: Option<&Format>,
-) -> Result<WrittenAs, String> {
+) -> Result<WrittenAs, ConvertError> {
     if val.is_nan() || val.is_infinite() {
         write_str(worksheet, row, col, "", fmt).map(|()| WrittenAs::Other)
     } else {
@@ -192,10 +219,11 @@ fn write_scalar_as_text(
     value: &Bound<'_, PyAny>,
     fmt: Option<&Format>,
     what: &str,
-) -> Result<(), String> {
+) -> Result<(), ConvertError> {
     let s = value
         .str()
-        .map_err(|e| format!("Failed to convert {} to string: {}", what, e))?
+        .map_err(|e| format!("Failed to convert {} to string: {}", what, e))
+        .map_err(ConvertError::Config)?
         .to_string();
     write_str(worksheet, row, col, s, fmt)
 }
@@ -277,7 +305,7 @@ pub(crate) fn write_py_value_with_format(
     date_format: &Format,
     datetime_format: &Format,
     cell_format: Option<&CellFormat>,
-) -> Result<WrittenAs, String> {
+) -> Result<WrittenAs, ConvertError> {
     let column_format = cell_format.map(|f| &f.value);
     let date_format = cell_format.map_or(date_format, |f| &f.date);
     let datetime_format = cell_format.map_or(datetime_format, |f| &f.datetime);
@@ -299,7 +327,8 @@ pub(crate) fn write_py_value_with_format(
         }
         let s = i
             .str()
-            .map_err(|e| format!("Failed to convert Python int to string: {}", e))?
+            .map_err(|e| format!("Failed to convert Python int to string: {}", e))
+            .map_err(ConvertError::Config)?
             .to_string();
         return write_str(worksheet, row, col, s, column_format).map(|()| WrittenAs::Other);
     }
@@ -318,7 +347,8 @@ pub(crate) fn write_py_value_with_format(
     let type_name = value
         .get_type()
         .name()
-        .map_err(|e| format!("Failed to get type name: {}", e))?
+        .map_err(|e| format!("Failed to get type name: {}", e))
+        .map_err(ConvertError::Config)?
         .to_string();
 
     if type_name == "NAType" || type_name == "NaTType" {
@@ -342,10 +372,12 @@ pub(crate) fn write_py_value_with_format(
         // date, or raise on overflow, depending on the unit and NumPy version.
         let iso = value
             .str()
-            .map_err(|e| format!("Failed to read numpy datetime64: {}", e))?;
+            .map_err(|e| format!("Failed to read numpy datetime64: {}", e))
+            .map_err(ConvertError::Config)?;
         let iso = iso
             .extract::<&str>()
-            .map_err(|e| format!("Failed to read numpy datetime64: {}", e))?;
+            .map_err(|e| format!("Failed to read numpy datetime64: {}", e))
+            .map_err(ConvertError::Config)?;
         if iso == "NaT" {
             return write_str(worksheet, row, col, "", column_format).map(|()| WrittenAs::Other);
         }
@@ -359,13 +391,19 @@ pub(crate) fn write_py_value_with_format(
             .and_then(|v| v.call_method1("astype", ("int64",)))
             .and_then(|v| v.call_method0("item"))
             .and_then(|v| v.extract())
-            .map_err(|e| format!("Failed to convert numpy datetime64 scalar: {}", e))?;
+            .map_err(|e| format!("Failed to convert numpy datetime64 scalar: {}", e))
+            .map_err(ConvertError::Config)?;
         let seconds = us_since_epoch.div_euclid(1_000_000);
         let nanosecond = (us_since_epoch.rem_euclid(1_000_000) as u32)
             .checked_mul(1_000)
-            .ok_or("numpy datetime64 microsecond remainder exceeds nanosecond range")?;
+            .ok_or_else(|| {
+                ConvertError::Config(
+                    "numpy datetime64 microsecond remainder exceeds nanosecond range".into(),
+                )
+            })?;
         let dt = NaiveDateTime::from_unix_seconds(seconds, nanosecond)
-            .ok_or_else(|| format!("Invalid numpy datetime64 timestamp: {}", us_since_epoch))?;
+            .ok_or_else(|| format!("Invalid numpy datetime64 timestamp: {}", us_since_epoch))
+            .map_err(ConvertError::Config)?;
         let excel_dt = naive_datetime_to_excel(dt);
         if !is_excel_date_serial(excel_dt) {
             return write_str(worksheet, row, col, iso, column_format).map(|()| WrittenAs::Other);
@@ -387,7 +425,8 @@ pub(crate) fn write_py_value_with_format(
             .call_method1("astype", ("int64",))
             .and_then(|v| v.call_method0("item"))
             .and_then(|v| v.extract())
-            .map_err(|e| format!("Failed to convert numpy timedelta64 scalar: {}", e))?;
+            .map_err(|e| format!("Failed to convert numpy timedelta64 scalar: {}", e))
+            .map_err(ConvertError::Config)?;
         if ticks == i64::MIN {
             return write_str(worksheet, row, col, "", column_format).map(|()| WrittenAs::Other);
         }
@@ -401,19 +440,22 @@ pub(crate) fn write_py_value_with_format(
     // (pandas Timestamp is itself a datetime subclass, so the typed check
     // already covers it, but the string check costs nothing extra here).
     if value.cast::<PyDateTime>().is_ok() || type_name == "datetime" || type_name == "Timestamp" {
-        let (year, month, day) = extract_ymd(value, "datetime")?;
+        let (year, month, day) = extract_ymd(value, "datetime").map_err(ConvertError::Config)?;
         let hour: u32 = value
             .getattr("hour")
             .and_then(|v| v.extract())
-            .map_err(|e| format!("Failed to extract datetime hour: {}", e))?;
+            .map_err(|e| format!("Failed to extract datetime hour: {}", e))
+            .map_err(ConvertError::Config)?;
         let minute: u32 = value
             .getattr("minute")
             .and_then(|v| v.extract())
-            .map_err(|e| format!("Failed to extract datetime minute: {}", e))?;
+            .map_err(|e| format!("Failed to extract datetime minute: {}", e))
+            .map_err(ConvertError::Config)?;
         let second: u32 = value
             .getattr("second")
             .and_then(|v| v.extract())
-            .map_err(|e| format!("Failed to extract datetime second: {}", e))?;
+            .map_err(|e| format!("Failed to extract datetime second: {}", e))
+            .map_err(ConvertError::Config)?;
         let microsecond: u32 = value
             .getattr("microsecond")
             .and_then(|v| v.extract())
@@ -425,21 +467,26 @@ pub(crate) fn write_py_value_with_format(
         let nanosecond = microsecond
             .checked_mul(1_000)
             .and_then(|v| v.checked_add(nanosecond_remainder))
-            .ok_or("Datetime fractional seconds exceed nanosecond range")?;
+            .ok_or_else(|| {
+                ConvertError::Config("Datetime fractional seconds exceed nanosecond range".into())
+            })?;
 
-        let date = NaiveDate::from_ymd_opt(year, month, day).ok_or_else(|| {
-            format!(
-                "Invalid datetime date: year={}, month={}, day={}",
-                year, month, day
-            )
-        })?;
-        let time =
-            NaiveTime::from_hms_nano_opt(hour, minute, second, nanosecond).ok_or_else(|| {
+        let date = NaiveDate::from_ymd_opt(year, month, day)
+            .ok_or_else(|| {
+                format!(
+                    "Invalid datetime date: year={}, month={}, day={}",
+                    year, month, day
+                )
+            })
+            .map_err(ConvertError::Config)?;
+        let time = NaiveTime::from_hms_nano_opt(hour, minute, second, nanosecond)
+            .ok_or_else(|| {
                 format!(
                     "Invalid datetime time: hour={}, minute={}, second={}, nanosecond={}",
                     hour, minute, second, nanosecond
                 )
-            })?;
+            })
+            .map_err(ConvertError::Config)?;
         let dt = NaiveDateTime::new(date, time);
         let excel_dt = naive_datetime_to_excel(dt);
         if !is_excel_date_serial(excel_dt) {
@@ -455,10 +502,11 @@ pub(crate) fn write_py_value_with_format(
     // (checked first) already returns for any datetime/subclass instance,
     // even though `PyDate` would also match those (datetime is-a date).
     if value.cast::<PyDate>().is_ok() || type_name == "date" {
-        let (year, month, day) = extract_ymd(value, "date")?;
+        let (year, month, day) = extract_ymd(value, "date").map_err(ConvertError::Config)?;
 
         let date = NaiveDate::from_ymd_opt(year, month, day)
-            .ok_or_else(|| format!("Invalid date: year={}, month={}, day={}", year, month, day))?;
+            .ok_or_else(|| format!("Invalid date: year={}, month={}, day={}", year, month, day))
+            .map_err(ConvertError::Config)?;
         let excel_date = naive_date_to_excel(date);
         if !is_excel_date_serial(excel_date) {
             return write_scalar_as_text(worksheet, row, col, value, column_format, "date")
@@ -498,14 +546,26 @@ pub(crate) fn write_py_value_with_format(
 
     let s = value
         .str()
-        .map_err(|e| format!("Failed to convert value to string: {}", e))?
+        .map_err(|e| format!("Failed to convert value to string: {}", e))
+        .map_err(ConvertError::Config)?
         .to_string();
     write_str(worksheet, row, col, s, column_format).map(|()| WrittenAs::Other)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{int_fits_f64, MAX_SAFE_INT};
+    use super::{int_fits_f64, write_error, ConvertError, XlsxError, MAX_SAFE_INT};
+
+    #[test]
+    fn flushing_a_row_keeps_the_io_error() {
+        let io = std::io::Error::from(std::io::ErrorKind::StorageFull);
+        let failure = write_error("Failed to write text".into(), XlsxError::IoError(io));
+        let ConvertError::File(file) = failure else {
+            panic!("a failed flush is a file error");
+        };
+        assert_eq!(file.errno, Some(crate::errors::errno::ENOSPC));
+        assert!(file.message.starts_with("Failed to write text: "));
+    }
 
     /// The cutoff is a claim about IEEE-754, so check the claim rather than the
     /// constant.

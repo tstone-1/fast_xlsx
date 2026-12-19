@@ -55,20 +55,29 @@ build went from 1.06x to **2.36x** at 4 and 8 threads, single-thread cost unchan
 reproduced over two interleaved A/B passes. The plateau is Amdahl on the extraction half,
 which reads Python objects and cannot be detached; it puts the save at ~58% of the call.
 
-Two things about testing it, because a GIL release is only observable through timing:
+### Diagnosing a threaded export failure
+
+- **Check Python progress separately from throughput.** For each entry point,
+  `test_python_thread_runs_during_save` lists the output directory from a Python thread
+  and checks that a staging file it saw still exists. The second lookup matters. A
+  directory listing can release the GIL, then return a stale name after the rename.
+  A second lookup needs Python to run before the rename. This test also runs under
+  coverage and on fewer than four cores. With both detach calls removed on 2026-12-19,
+  all three progress checks and all three throughput checks failed.
+- **The ratio is parallel wall time divided by serial wall time.** On hosted Windows
+  on 2026-12-18, 0.449 s / 0.481 s gave 0.933, above the 0.80 limit. The old message
+  showed the reciprocal, a speedup of 1.07x. The commit changed only CI configuration.
+  Check the six wall and CPU times, spread, CPU limits and build settings, then rerun
+  on an idle runner. Timing alone cannot distinguish contention from a missing detach.
 
 - **The correctness tests do not cover the change and are not meant to.**
   `TestConcurrentWrites` stays green with both `py.detach` wrappers deleted — verified. It
   covers the *hazard* the detach creates (Rust running while the interpreter is unlocked),
   which is the half that could corrupt a file. Do not read its green as cover for the detach.
-- **`TestSaveReleasesTheGil` is the guard, and it was mutation-checked per call site.** The
-  threshold is 0.80x with best-of-3 legs and a 4-core skip, chosen to sit in the middle of a
-  measured 0.43-vs-0.98 gap rather than close to either side. If it ever flakes, widen the
-  threshold — do not delete it. First flake, 2026-10-21 on the 1.12.1 release commit:
-  `python-test-windows (3.12)`, `df_to_xlsx` leg, 0.233s against 0.291s (0.801x), the first
-  failure in 30 `main` runs; a re-run of the failed jobs passed. Left at 0.80 on that one
-  data point; if Windows misses again, 0.85 still sits well below the 0.95-0.98 of a missing
-  `py.detach`.
+- **`TestSaveReleasesTheGil` measures scaling.** The 0.80 limit with best-of-three
+  interleaved legs and a four-core minimum sits between the measured 0.43 and 0.98.
+  On 2026-10-21 the Windows Python 3.12 job measured 0.233 s / 0.291 s (0.801)
+  for `df_to_xlsx`. The rerun passed. Keep the 0.80 limit.
 - ⚠ **A wall-clock assertion is invalid under `-Cinstrument-coverage`, and this repo runs
   the whole pytest suite that way.** On an instrumented build four threads are *slower* than
   one — 1.693s against 1.347s on a 32-core machine where the ordinary build gives 0.43x — so

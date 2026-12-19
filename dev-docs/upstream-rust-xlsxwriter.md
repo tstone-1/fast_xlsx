@@ -579,6 +579,10 @@ Replacing a reference across the entire XML also moved a data cell and caused a 
   `initialize_bar_chart` types x2 as Category. The axis swap moves the title,
   but `write_scaling` still checks the original type. Python XlsxWriter 3.3.1
   wrote SecondY and 1400 together on the secondary value axis.
+  On 2026-12-19 the same Rust reproducer on 0.106.0 with only the
+  [chart fix](https://github.com/jmcnamara/rust_xlsxwriter/commit/572ee64829b4fd88781babce193ca060446b9d4c)
+  restored min 10, max 1200 and log base 2 on the secondary `valAx` in
+  `xl/charts/chart1.xml`. The primary kept 1, 12 and 2 in both builds.
 - Actual F2 and Enter keystrokes converted `=1+1`, `001` and `TRUE` to a formula returning
   2, the number 1 and a Boolean. With `quote_prefix=True` all three stayed text.
 

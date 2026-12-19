@@ -1,6 +1,6 @@
 """Tests for what the library does while another thread is inside it.
 
-Both classes exist because `df_to_xlsx` and `dfs_to_xlsx` release the GIL for the
+These tests exist because `df_to_xlsx` and `dfs_to_xlsx` release the GIL for the
 archive write, and `csv_to_xlsx` for its whole conversion. `TestConcurrentWrites`
 covers the hazard that creates -- Rust code running with the interpreter unlocked
 -- and `TestSaveReleasesTheGil` covers the benefit, which is the only reason to
@@ -12,19 +12,20 @@ from __future__ import annotations
 import errno
 import multiprocessing
 import os
+import platform
+import statistics
+import sys
 import threading
 import time
 from collections.abc import Callable
-from typing import TYPE_CHECKING, TypeVar
+from pathlib import Path
+from typing import NamedTuple, TypeVar
 
 import pandas as pd
 import pytest
 import xlsxturbo
 
 from tests.helpers import active_ws, load_workbook
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 ROWS = 4000
 
@@ -46,13 +47,13 @@ _RESULT = TypeVar("_RESULT")
 INSTRUMENTED = "XLSXTURBO_COVERAGE" in os.environ
 
 
-def _frame() -> pd.DataFrame:
+def _frame(rows: int = ROWS) -> pd.DataFrame:
     """Build a frame big enough that the archive write is a real share of the call."""
     return pd.DataFrame(
         {
-            "i": range(ROWS),
-            "f": [x * 1.5 for x in range(ROWS)],
-            "s": [f"row-{x}" for x in range(ROWS)],
+            "i": range(rows),
+            "f": [x * 1.5 for x in range(rows)],
+            "s": [f"row-{x}" for x in range(rows)],
         }
     )
 
@@ -166,9 +167,7 @@ class TestConcurrentWrites:
         frame = _frame()
 
         def body(index: int) -> None:
-            xlsxturbo.dfs_to_xlsx(
-                [(frame, "one"), (frame, "two")], str(tmp_path / f"multi-{index}.xlsx")
-            )
+            xlsxturbo.dfs_to_xlsx([(frame, "one"), (frame, "two")], str(tmp_path / f"multi-{index}.xlsx"))
 
         _elapsed, failures = _run_threads(6, body)
         assert not failures, failures
@@ -241,17 +240,137 @@ class TestConcurrentWrites:
         assert {number for _, number in caught} == {errno.ENOENT}
 
 
-@pytest.mark.skipif(
-    (os.cpu_count() or 1) < 4, reason="needs 4 cores to observe threads running in parallel"
-)
+ENTRY_POINTS = ("df_to_xlsx", "dfs_to_xlsx", "csv_to_xlsx")
+MAX_RATIO = 0.80
+
+
+def _export_case(tmp_path: Path, entry_point: str, rows: int = ROWS) -> tuple[int, Callable[[str], None]]:
+    frame = _frame(rows)
+    if entry_point == "df_to_xlsx":
+        total = 12
+
+        def export(name: str) -> None:
+            xlsxturbo.df_to_xlsx(frame, str(tmp_path / name), sheet_name="S")
+    elif entry_point == "dfs_to_xlsx":
+        total = 8  # each call writes two sheets, so fewer calls for the same work
+
+        def export(name: str) -> None:
+            xlsxturbo.dfs_to_xlsx([(frame, "one"), (frame, "two")], str(tmp_path / name))
+    else:
+        total = 12
+        source = tmp_path / "source.csv"
+        frame.to_csv(source, index=False)
+
+        # `parallel=False`: the four threads are the only parallelism this
+        # measures. With rayon inside each call, both legs would also run on
+        # several cores, and the ratio would no longer say what the GIL does.
+        def export(name: str) -> None:
+            xlsxturbo.csv_to_xlsx(source, tmp_path / name, parallel=False)
+
+    return total, export
+
+
+def _observe_save(tmp_path: Path, entry_point: str) -> None:
+    # Only the archive's staging file and its final name can appear in this directory.
+    out = tmp_path / "out"
+    out.mkdir()
+    _, export = _export_case(tmp_path, entry_point, rows=40_000)
+    ready = threading.Event()
+    done = threading.Event()
+    observed = threading.Event()
+
+    def watch() -> None:
+        ready.set()
+        while not done.is_set():
+            # A directory read alone can complete with the GIL released and deliver a
+            # stale name after the save. Python must run to start a SECOND lookup
+            # before persist() renames the staging file.
+            for path in out.iterdir():
+                if path.name != "final.xlsx" and path.exists():
+                    observed.set()
+                    return
+            time.sleep(0.001)
+
+    observer = threading.Thread(target=watch)
+    observer.start()
+    try:
+        assert ready.wait(BARRIER_TIMEOUT_S)
+        export("out/final.xlsx")
+    finally:
+        done.set()
+        observer.join()
+    assert (out / "final.xlsx").is_file()
+    assert observed.is_set(), f"{entry_point}: no Python thread progress during the staged save"
+
+
+@pytest.mark.parametrize("entry_point", ENTRY_POINTS)
+def test_python_thread_runs_during_save(tmp_path: Path, entry_point: str) -> None:
+    """Check Python progress during the native write even on a single core."""
+    _run_isolated(_observe_save, tmp_path, entry_point)
+
+
+class _Sample(NamedTuple):
+    wall: float
+    cpu: float
+
+
+def _describe(samples: list[_Sample]) -> str:
+    times = [s.wall for s in samples]
+    return (
+        "wall/CPU (s): "
+        + ", ".join(f"{s.wall:.3f}/{s.cpu:.3f}" for s in samples)
+        + f", median wall={statistics.median(times):.3f}s, range={min(times):.3f}-{max(times):.3f}s"
+    )
+
+
+def _cpu_limits() -> str:
+    """Report the worker's limits where the OS exposes them."""
+    if sys.platform == "win32":
+        import ctypes
+
+        kernel = ctypes.WinDLL("kernel32")
+        mask = ctypes.c_size_t()
+        system = ctypes.c_size_t()
+        # GetCurrentProcess() is the pseudo-handle -1, pointer-sized on Win64.
+        affinity = "unknown"
+        if kernel.GetProcessAffinityMask(ctypes.c_void_p(-1), ctypes.byref(mask), ctypes.byref(system)):
+            affinity = hex(mask.value)
+        # JobObjectCpuRateControlInformation (15) is two DWORDs. Only a hard
+        # cap (ENABLE | HARD_CAP) expresses a CPU rate in hundredths of a percent.
+        rate = (ctypes.c_uint32 * 2)()
+        quota = "unknown"
+        if kernel.QueryInformationJobObject(None, 15, ctypes.byref(rate), ctypes.sizeof(rate), None):
+            quota = f"{rate[1] / 100:g}%" if rate[0] & 5 == 5 else "no hard cap"
+        return f"affinity mask={affinity}, CPU quota={quota}"
+
+    affinity = quota = "unknown"
+    try:
+        if hasattr(os, "sched_getaffinity"):
+            affinity = str(sorted(os.sched_getaffinity(0)))
+        if sys.platform == "linux":
+            quota = Path("/sys/fs/cgroup/cpu.max").read_text().strip()
+    except OSError:
+        pass
+    return f"affinity={affinity}, cpu.max={quota}"
+
+
+def _environment() -> str:
+    return (
+        f"{platform.platform()}, Python {sys.version.splitlines()[0]}, "
+        f"xlsxturbo {xlsxturbo.__version__}, coverage={INSTRUMENTED}, "
+        f"logical CPUs={os.cpu_count()}, {_cpu_limits()}"
+    )
+
+
+@pytest.mark.skipif((os.cpu_count() or 1) < 4, reason="needs 4 cores to observe threads running in parallel")
 @pytest.mark.skipif(
     INSTRUMENTED,
     reason="an -Cinstrument-coverage build inverts this comparison; see the class docstring",
 )
 class TestSaveReleasesTheGil:
-    """Threaded exports must genuinely run in parallel, not merely interleave.
+    """Measure how well exports scale across four threads.
 
-    This is a timing assertion, so it is built to be dull rather than precise. The
+    This measures scaling. The staging-file observer checks Python progress. The
     gap it sits in is wide: with the GIL held across the save, four threads finish
     in 0.95-1.02x the single-threaded wall time; with it released they finish in
     about 0.43x. The threshold is 0.80x, and each leg is the best of three runs,
@@ -300,36 +419,25 @@ class TestSaveReleasesTheGil:
     """
 
     @staticmethod
-    def _interleaved_best_of_three(
-        total: int, export: Callable[[str], None]
-    ) -> tuple[float, float]:
-        """Time the serial and parallel legs alternately, best of three each.
-
-        Args:
-            total: Exports per timed run, spread over that run's threads.
-            export: Called with a unique output path; performs one export.
-
-        Returns:
-            `(serial, parallel)`, the shortest wall time of each leg's three
-            runs, in seconds.
-        """
-        best = {"s": float("inf"), "p": float("inf")}
+    def _interleaved_runs(total: int, export: Callable[[str], None]) -> tuple[list[_Sample], list[_Sample]]:
+        """Keep all six measurements, alternating the two legs to share changes in load."""
+        samples: dict[str, list[_Sample]] = {"s": [], "p": []}
         legs = (("s", 1, total), ("p", 4, total // 4))
         for run in range(3):
             for leg, n_threads, per_thread in legs:
 
-                def body(
-                    index: int, leg: str = leg, run: int = run, per_thread: int = per_thread
-                ) -> None:
+                def body(index: int, leg: str = leg, run: int = run, per_thread: int = per_thread) -> None:
                     for k in range(per_thread):
                         export(f"{leg}{run}-{index}-{k}.xlsx")
 
+                start_cpu = time.process_time()
                 elapsed, failures = _run_threads(n_threads, body)
+                cpu = time.process_time() - start_cpu
                 assert not failures, failures
-                best[leg] = min(best[leg], elapsed)
-        return best["s"], best["p"]
+                samples[leg].append(_Sample(elapsed, cpu))
+        return samples["s"], samples["p"]
 
-    @pytest.mark.parametrize("entry_point", ["df_to_xlsx", "dfs_to_xlsx", "csv_to_xlsx"])
+    @pytest.mark.parametrize("entry_point", ENTRY_POINTS)
     def test_four_threads_beat_one_by_a_wide_margin(
         self,
         tmp_path: Path,
@@ -344,42 +452,42 @@ class TestSaveReleasesTheGil:
             record_property: pytest's junit-property recorder, used so a passing
                 run leaves its measured ratio behind.
         """
-        serial, parallel = _run_isolated(self._measure_batch, tmp_path, entry_point)
-        record_property("ratio", parallel / serial)
+        single, threaded, environment = _run_isolated(self._measure_batch, tmp_path, entry_point)
+        serial = min(s.wall for s in single)
+        parallel = min(s.wall for s in threaded)
+        ratio = parallel / serial
+        record_property("ratio", ratio)
 
-        assert parallel < serial * 0.80, (
-            f"{entry_point}: four threads took {parallel:.3f}s against {serial:.3f}s on "
-            f"one thread ({serial / parallel:.2f}x). The archive write is not running "
-            f"without the GIL."
+        assert ratio < MAX_RATIO, (
+            f"{entry_point}: parallel / serial = {parallel:.3f}s / {serial:.3f}s = "
+            f"{ratio:.3f} (required < {MAX_RATIO:.2f}), speedup = {serial / parallel:.2f}x\n"
+            f"one thread: {_describe(single)}\nfour threads: {_describe(threaded)}\n{environment}"
         )
 
     @staticmethod
-    def _measure_batch(tmp_path: Path, entry_point: str) -> tuple[float, float]:
-        frame = _frame()
-
-        if entry_point == "df_to_xlsx":
-            total = 12
-
-            def export(name: str) -> None:
-                xlsxturbo.df_to_xlsx(frame, str(tmp_path / name), sheet_name="S")
-        elif entry_point == "dfs_to_xlsx":
-            total = 8  # each call writes two sheets, so fewer calls for the same work
-
-            def export(name: str) -> None:
-                xlsxturbo.dfs_to_xlsx([(frame, "one"), (frame, "two")], str(tmp_path / name))
-        else:
-            total = 12
-            source = tmp_path / "source.csv"
-            frame.to_csv(source, index=False)
-
-            # `parallel=False`: the four threads are the only parallelism this
-            # measures. With rayon inside each call, both legs would also run on
-            # several cores, and the ratio would no longer say what the GIL does.
-            def export(name: str) -> None:
-                xlsxturbo.csv_to_xlsx(source, tmp_path / name, parallel=False)
-
+    def _measure_batch(tmp_path: Path, entry_point: str) -> tuple[list[_Sample], list[_Sample], str]:
+        total, export = _export_case(tmp_path, entry_point)
         # Warm up: the first call in a process pays for lazy initialisation that would
         # otherwise land entirely on whichever leg happens to run first.
         export("warmup.xlsx")
 
-        return TestSaveReleasesTheGil._interleaved_best_of_three(total, export)
+        single, threaded = TestSaveReleasesTheGil._interleaved_runs(total, export)
+        return single, threaded, _environment()
+
+
+def test_timing_failure_reports_the_junit_ratio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reproduce the Windows near miss without making a real runner slow."""
+    single = [_Sample(w, 0.4) for w in (0.500, 0.481, 0.510)]
+    threaded = [_Sample(w, 0.6) for w in (0.449, 0.470, 0.460)]
+    monkeypatch.setattr("tests.test_concurrency._run_isolated", lambda *_args: (single, threaded, "worker details"))
+    properties: dict[str, object] = {}
+    with pytest.raises(AssertionError, match=r"parallel / serial = 0.449s / 0.481s = 0.933") as exc:
+        TestSaveReleasesTheGil().test_four_threads_beat_one_by_a_wide_margin(
+            tmp_path, "df_to_xlsx", properties.__setitem__
+        )
+    assert properties["ratio"] == pytest.approx(0.449 / 0.481)
+    message = str(exc.value)
+    assert "required < 0.80" in message
+    assert "speedup = 1.07x" in message
+    assert "median wall=0.460s, range=0.449-0.470s" in message
+    assert "worker details" in message

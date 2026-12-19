@@ -1855,13 +1855,13 @@ fn dfs_to_xlsx<'py>(
         let sheet = entries[entry.first].name.as_str();
         let config = write_config(index);
 
+        let frame_error = |e| match e {
+            ConvertError::Config(message) => in_sheet(message),
+            ConvertError::File(failure) => errors::file(failure),
+        };
         let worksheet = if entry.first == index {
-            let worksheet = add_named_worksheet(&mut workbook, sheet, constant_memory).map_err(
-                |e| match e {
-                    ConvertError::Config(message) => in_sheet(message),
-                    ConvertError::File(failure) => errors::file(failure),
-                },
-            )?;
+            let worksheet =
+                add_named_worksheet(&mut workbook, sheet, constant_memory).map_err(frame_error)?;
             start_sheet(worksheet, &effective[index]).map_err(in_sheet)?;
             worksheet
         } else {
@@ -1880,7 +1880,7 @@ fn dfs_to_xlsx<'py>(
             edits.map_or(&[], Vec::as_slice),
             sheet_writes.get(&entry.first).map_or(&[], Vec::as_slice),
         )
-        .map_err(in_sheet)?;
+        .map_err(frame_error)?;
         stats.push((frame.rows, frame.total_cols));
         frames.push(frame);
 

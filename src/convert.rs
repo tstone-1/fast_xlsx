@@ -21,8 +21,8 @@ use crate::types::{
 };
 use crate::workbook::{apply_defined_names, apply_properties, save_to, Destination};
 use crate::write::{
-    write_cell, write_py_value_with_format, CellFormat, WrittenAs, DATETIME_NUM_FORMAT,
-    DATE_NUM_FORMAT,
+    write_cell, write_error, write_py_value_with_format, CellFormat, WrittenAs,
+    DATETIME_NUM_FORMAT, DATE_NUM_FORMAT,
 };
 use csv::ReaderBuilder;
 use indexmap::IndexMap;
@@ -401,7 +401,7 @@ fn write_row_cell(
     col_formats: &[Option<CellFormat>],
     track_widths: bool,
     max_lens: &mut [usize],
-) -> Result<WrittenAs, String> {
+) -> Result<WrittenAs, ConvertError> {
     if track_widths {
         // Char count, not byte count: width is a visual estimate.
         let len = value
@@ -748,9 +748,9 @@ pub(crate) fn write_frame(
     opts: &EffectiveOpts<'_>,
     table_header_edits: &[CellWriteSpan<'_>],
     sheet_writes: &[CellWriteSpan<'_>],
-) -> Result<FrameOutcome, String> {
-    reject_autofilter_conflicts(config)?;
-    let table_options = requested_table_options(config, opts)?;
+) -> Result<FrameOutcome, ConvertError> {
+    reject_autofilter_conflicts(config).map_err(ConvertError::Config)?;
+    let table_options = requested_table_options(config, opts).map_err(ConvertError::Config)?;
 
     // Create formats
     let date_format = Format::new().set_num_format(DATE_NUM_FORMAT);
@@ -758,7 +758,7 @@ pub(crate) fn write_frame(
 
     // Parse header format if provided
     let header_fmt = if let Some(fmt_dict) = opts.header_format {
-        Some(parse_header_format(py, fmt_dict, "header_format")?)
+        Some(parse_header_format(py, fmt_dict, "header_format").map_err(ConvertError::Config)?)
     } else {
         None
     };
@@ -766,14 +766,15 @@ pub(crate) fn write_frame(
     let mut row_idx: u32 = config.startrow;
 
     // Get column names
-    let is_polars = is_polars_dataframe(df)?;
-    let columns: Vec<String> = extract_columns(df, is_polars)?;
+    let is_polars = is_polars_dataframe(df).map_err(ConvertError::Config)?;
+    let columns: Vec<String> = extract_columns(df, is_polars).map_err(ConvertError::Config)?;
 
-    let col_count = excel_column_count(columns.len())?;
+    let col_count = excel_column_count(columns.len()).map_err(ConvertError::Config)?;
 
     // Build column formats if provided
     let col_formats: Vec<Option<CellFormat>> = if let Some(cf) = opts.column_formats {
-        build_column_formats(py, &columns, cf)?
+        build_column_formats(py, &columns, cf)
+            .map_err(ConvertError::Config)?
             .into_iter()
             .map(|f| f.map(CellFormat::new))
             .collect()
@@ -789,7 +790,7 @@ pub(crate) fn write_frame(
 
     // Refuse a frame that would run off the bottom of the grid below `startrow`
     // before writing any of it, with a message that names the offset.
-    let row_count: usize = dataframe_row_count(df)?;
+    let row_count: usize = dataframe_row_count(df).map_err(ConvertError::Config)?;
     // The table options of a frame that asks for a table; constant_memory
     // skips the table and them with it.
     let table_options = table_options.filter(|_| {
@@ -800,7 +801,7 @@ pub(crate) fn write_frame(
         )
     });
     let column_totals = match table_options {
-        Some(options) => match_column_totals(&columns, options)?,
+        Some(options) => match_column_totals(&columns, options).map_err(ConvertError::Config)?,
         None => Vec::new(),
     };
     let total_row = table_options.is_some_and(TableOptions::has_total_row)
@@ -813,7 +814,7 @@ pub(crate) fn write_frame(
         );
     let rows_needed = row_count as u64 + u64::from(config.include_header) + u64::from(total_row);
     if u64::from(config.startrow) + rows_needed > u64::from(MAX_ROW_1BASED) {
-        return Err(format!(
+        return Err(ConvertError::Config(format!(
             "startrow={} leaves room for {} rows, but the frame needs {} ({} data rows{}{})",
             config.startrow,
             u64::from(MAX_ROW_1BASED) - u64::from(config.startrow),
@@ -825,12 +826,13 @@ pub(crate) fn write_frame(
                 ""
             },
             if total_row { " and the total row" } else { "" }
-        ));
+        )));
     }
     // Cannot overflow: bounded by the check above.
     let total_row_idx = config.startrow + u32::from(config.include_header) + row_count as u32;
     if total_row {
-        reject_total_row_writes(sheet_writes, sheet_name, total_row_idx, col_count)?;
+        reject_total_row_writes(sheet_writes, sheet_name, total_row_idx, col_count)
+            .map_err(ConvertError::Config)?;
     }
     // What each column's values were written as, for the columns whose total
     // takes their format; empty when no total does.
@@ -855,7 +857,8 @@ pub(crate) fn write_frame(
             row_count,
             col_count > 0,
         ) {
-            table_headers(py, sheet_name, &columns, table_header_edits)?
+            table_headers(py, sheet_name, &columns, table_header_edits)
+                .map_err(ConvertError::Config)?
         } else {
             Cow::Borrowed(columns.as_slice())
         };
@@ -869,11 +872,15 @@ pub(crate) fn write_frame(
             if let Some(ref fmt) = header_fmt {
                 worksheet
                     .write_string_with_format(row_idx, col, col_name, fmt)
-                    .map_err(|e| format!("Failed to write header '{}': {}", col_name, e))?;
+                    .map_err(|e| {
+                        write_error(format!("Failed to write header '{}'", col_name), e)
+                    })?;
             } else {
                 worksheet
                     .write_string(row_idx, col, col_name)
-                    .map_err(|e| format!("Failed to write header '{}': {}", col_name, e))?;
+                    .map_err(|e| {
+                        write_error(format!("Failed to write header '{}'", col_name), e)
+                    })?;
             }
         }
         row_idx = config.startrow + 1; // cannot overflow: bounded by the check above
@@ -896,23 +903,27 @@ pub(crate) fn write_frame(
         // Plain tuples preserve each column's scalar type in these cases.
         let values = df
             .getattr("values")
-            .map_err(|e| format!("Failed to access DataFrame.values: {}", e))?;
+            .map_err(|e| format!("Failed to access DataFrame.values: {}", e))
+            .map_err(ConvertError::Config)?;
         let common_kind: String = values
             .getattr("dtype")
             .and_then(|v| v.getattr("kind"))
             .and_then(|v| v.extract())
-            .map_err(|e| format!("Failed to read DataFrame array dtype: {}", e))?;
+            .map_err(|e| format!("Failed to read DataFrame array dtype: {}", e))
+            .map_err(ConvertError::Config)?;
         let mut coerced_integer = false;
         if common_kind == "f" {
             let dtypes = df
                 .getattr("dtypes")
                 .and_then(|v| v.try_iter())
-                .map_err(|e| format!("Failed to iterate DataFrame dtypes: {}", e))?;
+                .map_err(|e| format!("Failed to iterate DataFrame dtypes: {}", e))
+                .map_err(ConvertError::Config)?;
             for dtype in dtypes {
                 let kind: String = dtype
                     .and_then(|v| v.getattr("kind"))
                     .and_then(|v| v.extract())
-                    .map_err(|e| format!("Failed to read DataFrame column dtype: {}", e))?;
+                    .map_err(|e| format!("Failed to read DataFrame column dtype: {}", e))
+                    .map_err(ConvertError::Config)?;
                 if kind == "i" || kind == "u" {
                     coerced_integer = true;
                     break;
@@ -921,37 +932,50 @@ pub(crate) fn write_frame(
         }
         if common_kind == "c" || coerced_integer {
             let kwargs = pyo3::types::PyDict::new(py);
-            kwargs.set_item("index", false).map_err(|e| e.to_string())?;
+            kwargs
+                .set_item("index", false)
+                .map_err(|e| e.to_string())
+                .map_err(ConvertError::Config)?;
             kwargs
                 .set_item("name", py.None())
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| e.to_string())
+                .map_err(ConvertError::Config)?;
             df.call_method("itertuples", (), Some(&kwargs))
         } else {
             Ok(values)
         }
     }
-    .map_err(|e| format!("Failed to iterate DataFrame rows: {}", e))?;
+    .map_err(|e| format!("Failed to iterate DataFrame rows: {}", e))
+    .map_err(ConvertError::Config)?;
     let iter = rows
         .try_iter()
-        .map_err(|e| format!("Failed to create DataFrame row iterator: {}", e))?;
+        .map_err(|e| format!("Failed to create DataFrame row iterator: {}", e))
+        .map_err(ConvertError::Config)?;
     for row_result in iter {
         if row_idx >= total_row_idx {
-            return Err(format!("DataFrame yielded more than {row_count} rows"));
+            return Err(ConvertError::Config(format!(
+                "DataFrame yielded more than {row_count} rows"
+            )));
         }
-        let row = row_result.map_err(|e| format!("Failed to read DataFrame row: {}", e))?;
+        let row = row_result
+            .map_err(|e| format!("Failed to read DataFrame row: {}", e))
+            .map_err(ConvertError::Config)?;
         let row_iter = row
             .try_iter()
-            .map_err(|e| format!("Failed to iterate DataFrame row values: {}", e))?;
+            .map_err(|e| format!("Failed to iterate DataFrame row values: {}", e))
+            .map_err(ConvertError::Config)?;
         let mut width = 0;
         for (col_idx, value) in row_iter.enumerate() {
             if col_idx >= columns.len() {
-                return Err(format!(
+                return Err(ConvertError::Config(format!(
                     "DataFrame row {} exceeds {col_count} columns",
                     row_idx + 1
-                ));
+                )));
             }
             width += 1;
-            let value = value.map_err(|e| format!("Failed to read DataFrame cell: {}", e))?;
+            let value = value
+                .map_err(|e| format!("Failed to read DataFrame cell: {}", e))
+                .map_err(ConvertError::Config)?;
             let written = write_row_cell(
                 worksheet,
                 row_idx,
@@ -968,18 +992,20 @@ pub(crate) fn write_frame(
             }
         }
         if width != columns.len() {
-            return Err(format!(
+            return Err(ConvertError::Config(format!(
                 "DataFrame row {} has {width} columns, expected {col_count}",
                 row_idx + 1
-            ));
+            )));
         }
         row_idx = row_idx
             .checked_add(1)
-            .ok_or("Row count exceeds u32 limit")?;
+            .ok_or_else(|| ConvertError::Config("Row count exceeds u32 limit".into()))?;
     }
 
     if row_idx != total_row_idx {
-        return Err(format!("DataFrame yielded fewer than {row_count} rows"));
+        return Err(ConvertError::Config(format!(
+            "DataFrame yielded fewer than {row_count} rows"
+        )));
     }
 
     // Convert tracked content lengths to approximate Excel column widths. A
@@ -1019,7 +1045,8 @@ pub(crate) fn write_frame(
         header_fmt.as_ref(),
         opts,
         table_options.map(|options| (options, column_totals.as_slice())),
-    )?;
+    )
+    .map_err(ConvertError::Config)?;
 
     // Array formulas are written after every frame. Reserve the actual frame
     // width, including calculated columns, even for an array from another entry.
@@ -1030,11 +1057,11 @@ pub(crate) fn write_frame(
                 && w.last_row >= config.startrow
                 && w.first_col < total_cols
         }) {
-            return Err(format!(
+            return Err(ConvertError::Config(format!(
                 "{} overlaps the frame on sheet '{sheet_name}' starting at row {}",
                 array.option,
                 config.startrow + 1
-            ));
+            )));
         }
     }
 
@@ -1052,7 +1079,8 @@ pub(crate) fn write_frame(
         if let Some(format) = unit.total_format(cell_format, &date_format, &datetime_format) {
             worksheet
                 .set_cell_format(total_row_idx, col_idx as u16, format)
-                .map_err(|e| format!("Failed to format the total row: {}", e))?;
+                .map_err(|e| format!("Failed to format the total row: {}", e))
+                .map_err(ConvertError::Config)?;
         }
     }
 
@@ -1312,8 +1340,7 @@ pub(crate) fn write_configured_sheet(
         &opts,
         &header_edits,
         &sheet_writes,
-    )
-    .map_err(ConvertError::Config)?;
+    )?;
     finish_sheet(
         worksheet,
         config,

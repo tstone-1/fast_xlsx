@@ -21,8 +21,13 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
   file-like output against `constant_memory=True` on the current release. A save to a path
   still goes through the temporary file and rename in `src/workbook.rs`, so the gain there
   is only the per-sheet temporary files.
-- [ ] [#245](https://github.com/jmcnamara/rust_xlsxwriter/issues/245): verify secondary
-  bar chart axis scaling in the saved XML before allowing custom secondary axes.
+- [ ] [#245](https://github.com/jmcnamara/rust_xlsxwriter/issues/245): repeat the secondary
+  bar chart XML check on the released writer before allowing custom secondary axes.
+  The isolated 572ee648 patch passed on 0.106.0.
+- [ ] Take the first release containing [cc2f388](https://github.com/jmcnamara/rust_xlsxwriter/commit/cc2f38855438267220a7c9835e838d9b6faa8c00)
+  and remove the 0.106.0 skip in `tests/test_temp_flush.py`. Recheck both row flush and
+  final save on the released writer. Registry 0.106.0 still panics before it can return
+  the I/O error.
 
 ## Features not exposed yet
 
@@ -54,28 +59,3 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 - [ ] File the upstream findings that have no visible fault yet, once one is shown: the two
   silent sheet-state fixes, the unescaped alt texts of a table, a total label written beside a
   total function.
-
-## Tests
-
-- [ ] With the [rust_xlsxwriter I/O fix](https://github.com/jmcnamara/rust_xlsxwriter/commit/cc2f38855438267220a7c9835e838d9b6faa8c00),
-  let a `constant_memory` sheet create its temporary file, then force a row flush to fail.
-  Exercise both a flush triggered by writing the next row and one triggered by the final
-  save. In each case, check that Python raises `FileError` with the underlying OS error
-  and that an existing destination file stays byte-for-byte unchanged.
-- [ ] `TestSaveReleasesTheGil` (`tests/test_concurrency.py`) reported 1.07x on hosted Windows
-  on 2026-12-18, for a commit that changed only `ci.yml`. The test times the same work on one
-  and on four threads, best of three each, and needs more than 1.25x (`parallel < serial *
-  0.80`). Reference runs: about 1.00x with the GIL held, about 2.33x with it released. The
-  failure message then says "The archive write is not running without the GIL", but a low
-  ratio can also come from a regression in the detach, a runner with too few cores, other
-  load on the runner, a slow or busy disk, build instrumentation, or noise.
-  - On failure, print all six timings with median and spread; the available cores, the CPU
-    affinity and any CPU quota; CPU time against wall time; OS, Python version and build
-    configuration.
-  - Print `parallel / serial` in the failure message to match the JUnit ratio and the
-    0.80 threshold. Label `serial / parallel` separately as speedup. Correct the triage
-    example in `AGENTS.md`: 0.449 s parallel and 0.481 s serial give a ratio of 0.93
-    and a speedup of 1.07x.
-  - Later, split it in two: a functional test that checks another Python thread makes
-    progress while the native write runs, and a performance test for how well parallel
-    exports scale. Keep the 1.25x threshold until then.

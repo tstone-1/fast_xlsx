@@ -49,9 +49,16 @@ Facts that are expensive to rediscover:
   `TestConvertErrorHasNoDefaultCategory` watches for it coming back, with a control asserting
   both variants are still constructed.
 
-  Frame detection needed the same treatment and got a boundary call
-  (`require_supported_dataframe`) instead, since tagging it would have pushed `ConvertError`
-  down into the write layer.
+  Frame detection stays at the boundary (`require_supported_dataframe`). DataFrame cell
+  writers propagate `ConvertError` because both file and configuration errors can
+  originate there.
+- **A constant-memory row write can fail while flushing the preceding row.** With
+  rust_xlsxwriter cc2f388, a two-row export hit `XlsxError::IoError` during the second
+  write and used to lose its errno as `ConfigurationError`. A one-row export failed
+  during save and already kept the errno. `tests/test_temp_flush.py` limits the child
+  process's file size so that the compressed archive fits but the worksheet XML does
+  not. Both DataFrame APIs preserved the existing destination and reported `EFBIG`
+  with the patch. Registry 0.106.0 still panics inside the writer.
 - **`FileError.errno` is populated; `strerror` and `filename` must stay `None`.** Setting
   `filename` makes `OSError.__str__` switch to `[Errno n] strerror: 'filename'` and **discard
   the message**, which is where this library puts the path and the context. `errno` alone

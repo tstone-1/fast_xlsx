@@ -42,7 +42,9 @@ pub(crate) fn apply_cells(
             &date_format,
             &datetime_format,
             Some(fmt.as_ref().unwrap_or(&default_format)),
-        )?;
+        )
+        // Explicit cell overrides are disabled on constant-memory sheets.
+        .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
