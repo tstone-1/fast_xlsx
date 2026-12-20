@@ -210,7 +210,7 @@ def _check_hyperlinks(path: str, _factory: PathFactory) -> None:
     xlsxturbo.df_to_xlsx(_base_df(), path, hyperlinks=[("D1", "https://example.com")])
     ws = active_ws(load_workbook(path))
     assert ws["D1"].hyperlink is not None
-    assert "example.com" in ws["D1"].hyperlink.target
+    assert ws["D1"].hyperlink.target == "https://example.com"
 
 
 def _check_comments(path: str, _factory: PathFactory) -> None:

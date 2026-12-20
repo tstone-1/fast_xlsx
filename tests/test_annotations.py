@@ -94,7 +94,7 @@ class TestHyperlinks:
         wb = load_workbook(tmp_xlsx)
         ws = active_ws(wb)
         assert ws["B2"].hyperlink is not None
-        assert "example.com" in ws["B2"].hyperlink.target
+        assert ws["B2"].hyperlink.target == "https://example.com"
         wb.close()
 
     def test_hyperlink_without_display_text(self, tmp_xlsx: str) -> None:
