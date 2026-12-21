@@ -7,12 +7,26 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 
 ## Follow-ups from rust_xlsxwriter 0.107.0
 
-- [ ] [#246](https://github.com/jmcnamara/rust_xlsxwriter/issues/246): direct row output.
-  Released in 0.107.0 as the `streaming` feature, not enabled here.
-  Before exposing it, measure peak temporary disk use and the time to the first byte written to a
-  file-like output against `constant_memory=True` on the current release. A save to a path
-  still goes through the temporary file and rename in `src/workbook.rs`, so the gain there
-  is only the per-sheet temporary files.
+- [ ] [#246](https://github.com/jmcnamara/rust_xlsxwriter/issues/246): stream exports to a
+  file-like output. Released in 0.107.0 as the `streaming` feature, not enabled here. Measured
+  2026-12-21 with a Rust program on Linux (500,000 rows x 8 columns, one sheet, 30 MB file,
+  four rotated runs, median):
+
+  | Mode | Total | First byte | Temporary disk | Peak memory |
+  |---|---|---|---|---|
+  | constant memory to a file-like output (today) | 2.0 s | 2.0 s | 176 MB | 34 MB |
+  | constant memory to a path (today) | 1.9 s | 0.56 s | 176 MB | 4 MB |
+  | streaming | 1.9 s | 0.003 s | none | 4 MB |
+
+  So it saves no time overall. It removes the temporary disk use and the ZIP held in memory,
+  and output starts at once. Python's share (reading the frame, calling `write()`) is not in
+  these numbers. Three things to settle before exposing it:
+  - Everything stored before the rows (freeze panes, column widths and groups, tab colour, view,
+    print scale) must be set before the first row; `finish_sheet` sets it afterwards, and the
+    writer then ignores it with a message on stderr only.
+  - A failed export leaves a broken partial file in the caller's object, where today nothing is
+    written. It therefore needs an option of its own, not a change to `constant_memory`.
+  - Each write to the object needs the GIL (about 1,200 writes for the file above).
 
 ## Features not exposed yet
 
