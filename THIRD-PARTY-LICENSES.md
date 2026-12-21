@@ -1443,7 +1443,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Applies to:
 
-- [zip 9.9.0](https://github.com/zip-rs/zip2)
+- [zip 9.10.0](https://github.com/zip-rs/zip2)
 
 ```text
 The MIT License (MIT)
