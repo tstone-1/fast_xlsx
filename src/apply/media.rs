@@ -41,6 +41,29 @@ fn choice<T: Clone>(
         })
 }
 
+/// Read the `alt_text` of an image or textbox. A text over Excel's limit is
+/// left out with a `RuntimeWarning`; the writer would drop it with a message on
+/// stderr only. Refusing it, as comments and charts do, would fail exports that
+/// work in 1.x.
+fn alt_text(view: &OptionMap<'_, '_>) -> Result<Option<String>, String> {
+    let Some(alt) = view.string("alt_text")? else {
+        return Ok(None);
+    };
+    let units = alt.encode_utf16().count();
+    if units > 255 {
+        crate::errors::runtime_warning(
+            view.py(),
+            format!(
+                "{}: 'alt_text' was not written: it must be at most 255 characters, got {}",
+                view.context(),
+                units
+            ),
+        )?;
+        return Ok(None);
+    }
+    Ok(Some(alt))
+}
+
 /// The names of the `object_movement` key shared by charts, images and textboxes.
 const OBJECT_MOVEMENTS: &[(&str, ObjectMovement)] = &[
     ("move_and_size", ObjectMovement::MoveAndSizeWithCells),
@@ -303,7 +326,7 @@ pub(crate) fn apply_images(
             if let Some(scale) = view.finite_f64("scale_height")? {
                 image = image.set_scale_height(scale);
             }
-            if let Some(alt) = view.string("alt_text")? {
+            if let Some(alt) = alt_text(view)? {
                 image = image.set_alt_text(&alt);
             }
             (image, placement) = apply_image_options(view, image)?;
@@ -974,7 +997,7 @@ pub(crate) fn apply_textboxes(
             if let Some(h) = view.u32("height")? {
                 shape = shape.set_height(h);
             }
-            if let Some(alt) = view.string("alt_text")? {
+            if let Some(alt) = alt_text(&view)? {
                 shape = shape.set_alt_text(&alt);
             }
 

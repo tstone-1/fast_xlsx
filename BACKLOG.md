@@ -35,8 +35,8 @@ numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
   and charts have no upper bound in keys that 1.14.2 already had. A huge scale is very slow and
   an object can be anchored past the last column. The new keys are capped at
   `MAX_OBJECT_PIXELS`.
-- [ ] Image and textbox `alt_text` over 255 UTF-16 units is dropped by the crate without an
-  error. Comments refuse it.
+- [ ] Image and textbox `alt_text` over 255 UTF-16 units is left out with a `RuntimeWarning`.
+  Comments, charts and tables refuse it; do the same here.
 - [ ] `FrameOverlapError` still has `FileError` as a parent for compatibility.
 
 ## Housekeeping

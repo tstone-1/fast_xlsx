@@ -264,6 +264,10 @@ turns out to be compatible gets promoted deliberately, rather than a new one bei
 silently ignored. The [capability matrix](capability-matrix.md) lists which options
 survive constant-memory mode.
 
+An image or textbox `alt_text` over 255 characters, Excel's limit, is also left out with a
+`RuntimeWarning` naming the cell. Comments, charts and tables refuse one with
+`ConfigurationError`.
+
 Since it is a real warning, it can be promoted to an error in a batch job or a test
 suite that should not tolerate a silently reduced export:
 

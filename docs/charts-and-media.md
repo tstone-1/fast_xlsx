@@ -387,7 +387,8 @@ xlsxturbo.df_to_xlsx(df, "catalog.xlsx",
 - `keep_aspect_ratio` (bool): With both `width` and `height`, fit the image inside that box without distorting it
 - `fit_to_cell` (str): Scale the image to the size of its cell: `stretch` fills the cell, `keep_aspect_ratio` keeps the proportions and anchors at the top left, and `centered` keeps the proportions and centres the image. Not with offsets, scale factors, `width` or `height`
 - `x_offset`, `y_offset` (int pixels, at most 100,000): Shift within the anchor cell
-- `alt_text` (str): Alternative text for accessibility
+- `alt_text` (str, at most 255 characters): Alternative text for accessibility. A longer
+  text is left out with a `RuntimeWarning`
 - `decorative` (bool): Mark the image as decorative, so screen readers skip it
 - `url` (str): A link opened by clicking the image (`https://...`, `mailto:...`, `internal:Sheet2!A1`, ...)
 - `tip` (str): Screen tip of that link, at most 255 characters (needs `url`)
@@ -479,7 +480,8 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx",
 - `font` (dict): Font options - `name`, `size` (points), `bold`, `italic`, `underline`, `strikethrough`, `color` (hex or named)
 - `fill_color` (str): Background fill — hex `#RRGGBB` or named color
 - `line_color` (str): Border line — hex `#RRGGBB` or named color
-- `alt_text` (str): Alternative text for accessibility
+- `alt_text` (str, at most 255 characters): Alternative text for accessibility. A longer
+  text is left out with a `RuntimeWarning`
 
 Text placement:
 

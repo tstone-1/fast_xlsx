@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An image or textbox `alt_text` over 255 characters now emits a `RuntimeWarning`
+  naming the cell. The text was already left out of the file, with a message on stderr only.
 - Updated rust_xlsxwriter to 0.107.0.
 
 ### Fixed

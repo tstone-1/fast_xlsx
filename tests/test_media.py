@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import warnings
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -159,6 +160,32 @@ class TestImages:
         props = _drawing(path).find(".//xdr:pic/xdr:nvPicPr/xdr:cNvPr", NS)
         assert props is not None
         assert props.attrib.get("descr") == "Quarterly logo"
+
+    @pytest.mark.parametrize("option", ["images", "textboxes"])
+    @pytest.mark.parametrize(
+        ("text", "units"),
+        [("a" * 255, None), ("a" * 256, 256), ("\U0001f600" * 127, None), ("\U0001f600" * 128, 256)],
+        ids=["255", "256", "emoji-254", "emoji-256"],
+    )
+    def test_long_alt_text_warns(
+        self, tmp_xlsx_factory: Callable[..., str], option: str, text: str, units: int | None
+    ) -> None:
+        """Over 255 UTF-16 units the text is left out with a warning; up to that it is written."""
+        entry: dict[str, Any] = {"alt_text": text}
+        entry |= {"path": _write_png(tmp_xlsx_factory)} if option == "images" else {"text": "note"}
+        kwargs: dict[str, Any] = {option: {"B5": entry}}
+        path = tmp_xlsx_factory()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            xlsxturbo.df_to_xlsx(pd.DataFrame({"A": [1]}), path, **kwargs)
+        expected = [
+            f"{option}['B5']: 'alt_text' was not written: it must be at most 255 characters, got {units}"
+        ]
+        assert [str(w.message) for w in caught] == (expected if units else [])
+        assert all(w.category is RuntimeWarning for w in caught)
+        props = _drawing(path).find(".//xdr:cNvPr", NS)
+        assert props is not None
+        assert props.attrib.get("descr") == (None if units else text)
 
     def test_image_unknown_key_raises(self, tmp_xlsx_factory: Callable[..., str]) -> None:
         """A typo in an image option is refused with the valid keys, not dropped."""
