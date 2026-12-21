@@ -524,10 +524,9 @@ def df_to_xlsx(
             counted from 1 whatever startrow is. A group inside another is nested,
             at most seven deep; groups may not partly overlap, repeat, or touch a
             group of the same depth, which Excel would show as one group. A
-            collapsed group hides its rows and may not end on Excel's last row.
-            The button of a group is on the row below it, or above it with
-            sheet_view summary_rows_below=False. Describes the whole sheet; works
-            with constant_memory.
+            collapsed group hides its rows. The button of a group is on the row
+            below it, or above it with sheet_view summary_rows_below=False.
+            Describes the whole sheet; works with constant_memory.
             Example: ['3:6', {'rows': '8:12', 'collapsed': True}]
         array_formulas: Map output cells or ranges to formulas beginning with '=' or
             ArrayFormulaOptions. Set dynamic=True for spill formulas. Skipped in
@@ -538,7 +537,8 @@ def df_to_xlsx(
         column_groups: Outline groups of columns (default: None), as row_groups:
             ranges such as 'C:E' or 'C', or {'columns': 'C:E', 'collapsed': True}
             dicts. The button is on the column right of a group, or left of it with
-            sheet_view summary_columns_right=False.
+            sheet_view summary_columns_right=False. A collapsed group may not end
+            on Excel's last column.
 
     Note:
         date/datetime values before 1900-03-01 cannot be represented as a
@@ -814,10 +814,9 @@ def dfs_to_xlsx(
             counted from 1 whatever startrow is. A group inside another is nested,
             at most seven deep; groups may not partly overlap, repeat, or touch a
             group of the same depth, which Excel would show as one group. A
-            collapsed group hides its rows and may not end on Excel's last row.
-            The button of a group is on the row below it, or above it with
-            sheet_view summary_rows_below=False. Describes the whole sheet; works
-            with constant_memory.
+            collapsed group hides its rows. The button of a group is on the row
+            below it, or above it with sheet_view summary_rows_below=False.
+            Describes the whole sheet; works with constant_memory.
             Example: ['3:6', {'rows': '8:12', 'collapsed': True}]
         array_formulas: Map output cells or ranges to formulas beginning with '=' or
             ArrayFormulaOptions. Set dynamic=True for spill formulas. Skipped in
@@ -828,7 +827,8 @@ def dfs_to_xlsx(
         column_groups: Outline groups of columns (default: None), as row_groups:
             ranges such as 'C:E' or 'C', or {'columns': 'C:E', 'collapsed': True}
             dicts. The button is on the column right of a group, or left of it with
-            sheet_view summary_columns_right=False.
+            sheet_view summary_columns_right=False. A collapsed group may not end
+            on Excel's last column.
 
     Note:
         date/datetime values before 1900-03-01 cannot be represented as a

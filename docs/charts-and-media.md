@@ -161,9 +161,9 @@ xlsxturbo.df_to_xlsx(df, "styled_series.xlsx",
 `x_axis` and `y_axis` take a dict each; `x2_axis` and `y2_axis` do the same for the
 secondary axes and need a series with `secondary_axis: True` (in the chart or in its
 `combine` chart). On a bar chart the x axis is the horizontal value axis and the y axis
-the category axis. A bar chart can plot a series on a secondary axis, but
-`x2_axis` and `y2_axis` settings are refused because the writer drops the
-secondary value axis scale. Pie and doughnut charts have no axes.
+the category axis; in the same way `x2_axis` is its secondary value axis, drawn at
+the top, and `y2_axis` its secondary category axis. Neither is accepted on a bar chart
+with a `combine` chart. Pie and doughnut charts have no axes.
 
 ```python
 xlsxturbo.df_to_xlsx(df, "axes.xlsx",

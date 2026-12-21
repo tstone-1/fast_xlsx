@@ -160,8 +160,6 @@ class TestRowGroupsMatchExcel:
         expected_rows = outline_rows(theirs)
         assert expected_rows[8]["collapsed"] == "1"
         assert "collapsed" not in expected_rows[11]
-        # #231: 0.106.0 adds the correct marker but retains the trailing one.
-        expected_rows[11]["collapsed"] = "1"
         assert outline_rows(ours) == expected_rows
 
     def test_summary_columns_left(self, tmp_path: Path) -> None:
@@ -170,7 +168,7 @@ class TestRowGroupsMatchExcel:
             tmp_path, letters(), column_groups=FIXTURE_COLUMN_GROUPS, sheet_view={"summary_columns_right": False}
         )
         cols = element(ours, "cols") or ""
-        assert re.findall(r'<col min="(\d+)" [^>]*collapsed="1"', cols) == ["2", "5"]
+        assert re.findall(r'<col min="(\d+)" [^>]*collapsed="1"', cols) == ["2"]
         assert element(ours, "sheetPr") == '<sheetPr><outlinePr summaryRight="0"/></sheetPr>'
 
 
@@ -232,6 +230,51 @@ class TestRowGroupPlacement:
         rows = outline_rows(write(tmp_path, numbers(), row_groups=groups))
         assert rows[8] == {"outlineLevel": "7"}
         assert rows[2] == {"outlineLevel": "1"}
+
+
+class TestCollapsedGroupsAtTheEdge:
+    """A collapsed group may start on the first row or end on the last one.
+
+    The expected markers are Excel 16.0.20625's for the same groups, except that
+    Excel also marks the group's own outermost row where no summary row exists.
+    Excel reads the same levels and hidden rows, and expands the group, without it.
+    """
+
+    @MODES
+    @pytest.mark.parametrize(
+        ("group", "below", "marked"),
+        [
+            ("1048575:1048576", False, [1048574]),
+            ("1048575:1048576", True, []),
+            ("1:2", False, []),
+            ("1:2", True, [3]),
+        ],
+        ids=["last-above", "last-below", "first-above", "first-below"],
+    )
+    def test_marker(
+        self, tmp_path: Path, group: str, below: bool, marked: list[int], constant_memory: bool
+    ) -> None:
+        """Both rows are hidden at level 1, and only an existing summary row is marked.
+
+        Args:
+            tmp_path: pytest's per-test temporary directory.
+            group: The collapsed rows.
+            below: The summary side.
+            marked: The rows that carry ``collapsed``.
+            constant_memory: The export mode under test.
+        """
+        rows = outline_rows(
+            write(
+                tmp_path,
+                numbers(),
+                row_groups=[{"rows": group, "collapsed": True}],
+                sheet_view={"summary_rows_below": below},
+                constant_memory=constant_memory,
+            )
+        )
+        first, last = (int(n) for n in group.split(":"))
+        assert rows[first] == rows[last] == {"hidden": "1", "outlineLevel": "1"}
+        assert [r for r, attributes in rows.items() if "collapsed" in attributes] == marked
 
 
 class TestColumnGroupsMatchExcel:
@@ -309,22 +352,10 @@ class TestRefused:
     """Groups Excel cannot show as given are refused before anything is written."""
 
     @pytest.mark.parametrize("after", [False, True])
-    def test_collapsed_group_at_last_row(self, tmp_path: Path, after: bool) -> None:
-        """The writer reserves a trailing marker even with summaries above."""
-        path = tmp_path / "edge.xlsx"
-        with pytest.raises(xlsxturbo.ConfigurationError, match=r"last row.*writer.*marker"):
-            xlsxturbo.df_to_xlsx(
-                numbers(), path,
-                row_groups=[{"rows": "1048575:1048576", "collapsed": True}],
-                sheet_view={"summary_rows_below": after},
-            )
-        assert not path.exists()
-
-    @pytest.mark.parametrize("after", [False, True])
     def test_collapsed_group_at_last_column(self, tmp_path: Path, after: bool) -> None:
-        """The writer reserves a trailing marker even with summaries on the left."""
+        """Excel's outline buttons leave column XFD hidden, wherever the summary is."""
         path = tmp_path / "edge.xlsx"
-        with pytest.raises(xlsxturbo.ConfigurationError, match=r"last column.*writer.*marker"):
+        with pytest.raises(xlsxturbo.ConfigurationError, match=r"last column.*do not show again"):
             xlsxturbo.df_to_xlsx(
                 numbers(), path,
                 column_groups=[{"columns": "XFC:XFD", "collapsed": True}],
@@ -343,11 +374,8 @@ class TestRefused:
             (["3:6", "3:6"], "repeats"),
             (["3:6", "7:9"], "touch"),
             ([f"{2 + i}:{20 - i}" for i in range(8)], "7 levels"),
-            ([{"rows": "1048570:1048576", "collapsed": True}], "last"),
         ],
-        ids=[
-            "zero", "past-last", "letter", "reversed", "overlap", "duplicate", "adjacent", "depth-8", "collapsed-last"
-        ],
+        ids=["zero", "past-last", "letter", "reversed", "overlap", "duplicate", "adjacent", "depth-8"],
     )
     def test_bad_row_groups(self, tmp_path: Path, groups: list[Any], message: str) -> None:
         """Each bad group raises ConfigurationError naming the problem and the option.

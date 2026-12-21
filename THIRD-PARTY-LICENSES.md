@@ -1319,7 +1319,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Applies to:
 
 - [r-efi 7.2.0](https://github.com/r-efi/r-efi)
-- [rust_xlsxwriter 0.106.0](https://github.com/jmcnamara/rust_xlsxwriter)
+- [rust_xlsxwriter 0.107.0](https://github.com/jmcnamara/rust_xlsxwriter)
 - [windows-link 0.101.0](https://github.com/microsoft/windows-rs)
 - [windows-link 0.2.1](https://github.com/microsoft/windows-rs)
 - [windows-sys 0.101.0](https://github.com/microsoft/windows-rs)

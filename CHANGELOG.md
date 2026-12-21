@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `x2_axis` and `y2_axis` are accepted on bar charts that have a series with
+  `secondary_axis`. `x2_axis` is the secondary value axis with its scale. They stay
+  refused on a bar chart with a `combine` chart.
+- `row_groups` accepts a collapsed group that ends on Excel's last row.
+
+### Changed
+
+- Updated rust_xlsxwriter to 0.107.0.
+
+### Fixed
+
+- A constant-memory export whose temporary file could not be written, for example on a
+  full disk, panicked inside the writer. It now raises `FileError` with the
+  operating system's `errno`, and an existing output file is kept.
+- Formulas that refer to a quoted sheet name such as `'GROUPBY(2026)'` no longer get
+  `_xlfn.` inserted into the name, which broke the reference.
+- Collapsed groups with summaries above or to the left mark only the summary row or
+  column, as Excel does, and no longer the one after the group as well.
+- Scatter series that set a marker or a line write their elements in the order the file
+  format defines. Excel opened the earlier files too.
+
 ## [1.17.0] - 2026-12-13
 
 ### Added

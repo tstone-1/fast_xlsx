@@ -1,8 +1,8 @@
 //! The `row_groups` and `column_groups` options: Excel outline groups.
 //!
 //! Every group was checked by `extract_outline_groups`: inside the grid,
-//! nested or apart, at most seven deep, and a collapsed one not ending on the
-//! last row or column. The crate counts a row's level up once per group that
+//! nested or apart, at most seven deep, and a collapsed column group not ending
+//! on the last column. The crate counts a row's level up once per group that
 //! covers it, so the order of the calls does not matter.
 
 use crate::types::OutlineGroup;

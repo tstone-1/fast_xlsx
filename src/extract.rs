@@ -1175,8 +1175,10 @@ fn extract_outline_groups(
 /// user sees are the runs of equal or deeper level. Two groups that partly
 /// overlap, two identical groups, and two groups of the same depth with no row
 /// or column between them would each be shown as some other group. A group
-/// may be at most `MAX_OUTLINE_DEPTH` deep, and the writer always marks the row or
-/// column after a collapsed group, even with summaries above or to the left.
+/// may be at most `MAX_OUTLINE_DEPTH` deep. A collapsed column group may not end on
+/// the last column: the writer stores its columns as one `<col>` element, and
+/// Excel's outline buttons then leave column XFD hidden (measured in Excel
+/// 16.0.20625, also with a file Excel wrote). Rows do not have this fault.
 pub(crate) fn check_outline_groups(
     groups: &[OutlineGroup],
     axis: OutlineAxis,
@@ -1224,13 +1226,11 @@ pub(crate) fn check_outline_groups(
                 ));
             }
         }
-        if a.collapsed && a.last == axis.last_index() {
+        if axis == OutlineAxis::Columns && a.collapsed && a.last == axis.last_index() {
             return Err(format!(
-                "{} cannot open collapsed: it ends on Excel's last {}, and the writer needs the next {} \
-                 for a collapse marker",
-                name(i),
-                axis.unit(),
-                axis.unit()
+                "{} cannot open collapsed: it ends on Excel's last column, which Excel's outline \
+                 buttons do not show again",
+                name(i)
             ));
         }
     }

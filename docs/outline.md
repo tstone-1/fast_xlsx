@@ -46,8 +46,10 @@ before anything is written:
 - Groups can be nested at most seven deep.
 - Two groups of the same depth may not touch, as `'3:6'` and `'7:9'` would: Excel would
   show them as one group. Leave room for a summary row or column between them.
-- A collapsed group cannot end on Excel's last row or column. The writer reserves
-  space for a marker after the group even when the button appears above or to the left.
+- A collapsed column group cannot end on Excel's last column, XFD: Excel's outline
+  buttons would not show that column again. A collapsed row group may end on the last
+  row. With the button below, no row is left to hold it, so the level buttons `1` and
+  `2` beside the column letters open the group.
 
 ```python
 xlsxturbo.df_to_xlsx(df, "bad.xlsx", row_groups=['2:4', '5:7'])

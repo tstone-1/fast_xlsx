@@ -22,7 +22,7 @@ path = "src/main.rs"
 required-features = ["cli"]
 
 [dependencies]
-# 0.106.0 is a floor, not a preference: each release up to it fixed something
+# 0.107.0 is a floor, not a preference: each release up to it fixed something
 # this crate relies on or a changelog entry promises. 0.98.2 fixed the
 # `define_name` panic on an empty name (upstream #186) and 0.99.0 the missing
 # name validation (#189), which is what makes a table name colliding with a
@@ -45,8 +45,12 @@ required-features = ["cli"]
 # quoted a sheet named `TRUE` or `FALSE` in the autofilter's defined name; and
 # fixed a failed `Workbook::save(path)` leaving a 0-byte file (#221), a path
 # xlsxturbo avoids anyway by saving through `save_to_writer()`. 0.106.0 keeps
-# trailing array braces (#233) and escapes hyperlink bases (#240).
-rust_xlsxwriter = { version = "0.106.0", features = ["constant_memory"] }
+# trailing array braces (#233) and escapes hyperlink bases (#240). 0.107.0
+# returns an error instead of panicking when a constant-memory row cannot be
+# written to its temporary file (`tests/test_temp_flush.py`), accepts a
+# collapsed group on the last row and marks only its summary row (#244), and
+# keeps the scale of a bar chart's secondary value axis (#245).
+rust_xlsxwriter = { version = "0.107.0", features = ["constant_memory"] }
 csv = "1.4"
 clap = { version = "4.6", features = ["derive"], optional = true }
 pyo3 = { version = "0.30", features = ["abi3-py311"] }

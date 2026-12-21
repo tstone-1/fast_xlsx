@@ -6,15 +6,12 @@ import errno
 import multiprocessing
 import signal
 import sys
-import tomllib
 from functools import partial
 from pathlib import Path
 
 import pandas as pd
 import pytest
 import xlsxturbo
-
-from tests.helpers import REPO_ROOT, repo_checkout_available
 
 
 def _exercise_flush(dest: Path) -> None:
@@ -49,13 +46,6 @@ def _exercise_flush(dest: Path) -> None:
 @pytest.mark.skipif(sys.platform == "win32", reason="requires RLIMIT_FSIZE and SIGXFSZ")
 def test_temp_file_flush_failure(tmp_path: Path) -> None:
     """A failed row flush preserves the OS error and the previous export."""
-    if not repo_checkout_available():
-        pytest.skip("needs Cargo.lock to identify the writer")
-    packages = tomllib.loads((REPO_ROOT / "Cargo.lock").read_text(encoding="utf-8"))["package"]
-    writer = next(p for p in packages if p["name"] == "rust_xlsxwriter")
-    # Upstream cc2f388 still calls itself 0.106.0 when built as a path patch.
-    if writer["version"] == "0.106.0" and writer.get("source", "").startswith("registry+"):
-        pytest.skip("released rust_xlsxwriter 0.106.0 panics on row flush errors before cc2f388")
     worker = multiprocessing.get_context("spawn").Process(target=_exercise_flush, args=(tmp_path / "out.xlsx",))
     worker.start()
     worker.join(60)

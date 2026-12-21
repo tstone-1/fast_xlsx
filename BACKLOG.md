@@ -5,29 +5,14 @@ feature gaps and milestones; this file holds the follow-ups behind them. The ups
 numbers refer to jmcnamara/rust_xlsxwriter, and the full account of each is in
 `dev-docs/upstream-rust-xlsxwriter.md`.
 
-## Waiting for rust_xlsxwriter
+## Follow-ups from rust_xlsxwriter 0.107.0
 
-- [ ] [#244](https://github.com/jmcnamara/rust_xlsxwriter/issues/244): when the release with
-  07ab2acb (the boundary fix) and ccffd93 (no extra marker) is out, open in Excel collapsed
-  groups at the final row and column with summaries above or left, and rows 1:2 and columns
-  A:B collapsed with summaries above or left. ccffd93 writes no `collapsed` marker for a
-  group that starts in the first row or column, so compare each with a workbook Excel wrote
-  for the same groups (none exists yet for rows 1:2 or columns A:B). Then drop the final-cell
-  refusal in `check_outline_groups` and the extra-marker handling in
-  `tests/test_outline_groups.py`.
 - [ ] [#246](https://github.com/jmcnamara/rust_xlsxwriter/issues/246): direct row output.
-  The maintainer builds it himself, so the fork's API is not the one to compare against.
-  When it ships, measure peak temporary disk use and the time to the first byte written to a
+  Released in 0.107.0 as the `streaming` feature, not enabled here.
+  Before exposing it, measure peak temporary disk use and the time to the first byte written to a
   file-like output against `constant_memory=True` on the current release. A save to a path
   still goes through the temporary file and rename in `src/workbook.rs`, so the gain there
   is only the per-sheet temporary files.
-- [ ] [#245](https://github.com/jmcnamara/rust_xlsxwriter/issues/245): repeat the secondary
-  bar chart XML check on the released writer before allowing custom secondary axes.
-  The isolated 572ee648 patch passed on 0.106.0.
-- [ ] Take the first release containing [cc2f388](https://github.com/jmcnamara/rust_xlsxwriter/commit/cc2f38855438267220a7c9835e838d9b6faa8c00)
-  and remove the 0.106.0 skip in `tests/test_temp_flush.py`. Recheck both row flush and
-  final save on the released writer. Registry 0.106.0 still panics before it can return
-  the I/O error.
 
 ## Features not exposed yet
 

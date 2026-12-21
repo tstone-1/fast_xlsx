@@ -154,6 +154,29 @@ class TestFormulaColumnHeaderFormat:
         assert ws["C2"].font.bold is not True, "header_format leaked into the formula cells"
 
 
+class TestFunctionNameInASheetName:
+    """A quoted sheet name that looks like a function call is left alone.
+
+    rust_xlsxwriter before 0.107.0 wrote ``'_xlfn.GROUPBY(2026)'!A2``, which names no sheet.
+    """
+
+    @pytest.mark.parametrize(
+        ("template", "written"),
+        [
+            ("='GROUPBY(2026)'!A{row}", "'GROUPBY(2026)'!A2"),
+            ("='it''s XLOOKUP(1)'!A{row}", "'it''s XLOOKUP(1)'!A2"),
+            ("=XLOOKUP(1,A1:A2,A1:A2)", "_xlfn.XLOOKUP(1,A1:A2,A1:A2)"),
+        ],
+        ids=["dynamic", "doubled-quote", "control-prefixed"],
+    )
+    def test_prefix(self, tmp_xlsx: str, template: str, written: str) -> None:
+        """Only a real function call gets the ``_xlfn.`` prefix."""
+        xlsxturbo.df_to_xlsx(pd.DataFrame({"a": [1]}), tmp_xlsx, formula_columns={"t": template})
+        with zipfile.ZipFile(tmp_xlsx) as archive:
+            sheet = archive.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert f">{written}</f>" in sheet
+
+
 class TestFormulaEndingInAnArrayConstant:
     """An array constant keeps exactly one closing brace (#233)."""
 

@@ -92,8 +92,8 @@ pub(super) fn axis_kind(kind: Kind, which: Which, x_date: Option<bool>) -> AxisK
     match kind.family {
         Family::Scatter => AxisKind::Value,
         Family::Bar => match which {
-            Which::X | Which::Y2 => AxisKind::Value,
-            Which::Y | Which::X2 => AxisKind::Category,
+            Which::X | Which::X2 => AxisKind::Value,
+            Which::Y | Which::Y2 => AxisKind::Category,
         },
         Family::Stock if is_x => {
             if x_date == Some(false) {
@@ -497,8 +497,8 @@ mod tests {
             (ChartType::Line, Which::X, Some(false), AxisKind::Category),
             (ChartType::Bar, Which::X, None, AxisKind::Value),
             (ChartType::Bar, Which::Y, None, AxisKind::Category),
-            (ChartType::Bar, Which::X2, None, AxisKind::Category),
-            (ChartType::Bar, Which::Y2, None, AxisKind::Value),
+            (ChartType::Bar, Which::X2, None, AxisKind::Value),
+            (ChartType::Bar, Which::Y2, None, AxisKind::Category),
             (ChartType::Scatter, Which::X, None, AxisKind::Value),
             (ChartType::ScatterSmooth, Which::Y2, None, AxisKind::Value),
             (ChartType::Stock, Which::X, None, AxisKind::Date),

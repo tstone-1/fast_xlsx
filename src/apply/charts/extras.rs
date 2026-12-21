@@ -308,9 +308,12 @@ fn apply_axes(
     for (which, map) in &maps {
         let key = which.key();
         let secondary = matches!(which, Which::X2 | Which::Y2);
-        if secondary && kind.family == Family::Bar {
+        // The combined chart lays out its own secondary axes from its own type,
+        // not turned round as a bar chart's are: the x2 scale would go to a
+        // category axis, where Excel ignores it.
+        if secondary && kind.family == Family::Bar && !combined.is_empty() {
             return Err(format!(
-                "{}: '{}' is not supported on a bar chart",
+                "{}: '{}' is not supported on a bar chart with a 'combine' chart",
                 ctx, key
             ));
         }

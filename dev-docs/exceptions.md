@@ -58,7 +58,7 @@ Facts that are expensive to rediscover:
   during save and already kept the errno. `tests/test_temp_flush.py` limits the child
   process's file size so that the compressed archive fits but the worksheet XML does
   not. Both DataFrame APIs preserved the existing destination and reported `EFBIG`
-  with the patch. Registry 0.106.0 still panics inside the writer.
+  with the patch. The fix is released in 0.107.0; 0.106.0 panicked inside the writer.
 - **`FileError.errno` is populated; `strerror` and `filename` must stay `None`.** Setting
   `filename` makes `OSError.__str__` switch to `[Errno n] strerror: 'filename'` and **discard
   the message**, which is where this library puts the path and the context. `errno` alone

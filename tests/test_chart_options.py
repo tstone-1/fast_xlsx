@@ -493,6 +493,18 @@ ACCEPTED: dict[str, tuple[dict[str, Any], dict[str, Any], str, list[str]]] = {
         CHART,
         ["<a:t>Margin</a:t>", '<c:max val="60"/>'],
     ),
+    "secondary_value_axis_on_bar": (
+        secondary_chart("bar", x2_axis={"name": "Top", "min": 10, "max": 1000, "log_base": 10}),
+        secondary_chart("bar"),
+        CHART,
+        ["<a:t>Top</a:t>", '<c:max val="1000"/>', '<c:min val="10"/>', '<c:logBase val="10"/>'],
+    ),
+    "secondary_category_axis_on_bar": (
+        secondary_chart("bar_stacked", y2_axis={"name": "Side", "hidden": False, "reverse": True}),
+        secondary_chart("bar_stacked"),
+        CHART,
+        ["<a:t>Side</a:t>", '<c:orientation val="maxMin"/>'],
+    ),
     "stock_x_axis_category": (
         {
             "type": "stock",
@@ -1227,13 +1239,17 @@ REFUSED: dict[str, tuple[dict[str, Any], str]] = {
         plain_chart("line", y2_axis={"name": "Right"}),
         r"charts\['F2'\]: 'y2_axis' needs a series with 'secondary_axis': True",
     ),
-    "axis_secondary_on_bar": (
-        {
-            "type": "bar",
-            "series": [{"values": SALES}, {"values": MARGIN, "secondary_axis": True}],
-            "x2_axis": {"name": "Top"},
-        },
-        r"charts\['F2'\]: 'x2_axis' is not supported on a bar chart",
+    "axis_secondary_on_combined_bar": (
+        plain_chart(
+            "bar",
+            combine={"type": "line", "series": [{"values": MARGIN, "secondary_axis": True}]},
+            x2_axis={"max": 60},
+        ),
+        r"charts\['F2'\]: 'x2_axis' is not supported on a bar chart with a 'combine' chart",
+    ),
+    "axis_scale_on_secondary_bar_category": (
+        secondary_chart("bar", y2_axis={"max": 60}),
+        r"charts\['F2'\]: 'y2_axis': 'max' applies only to a value or date axis; this axis is a category axis",
     ),
     # --- chart-level keys ---
     "show_title_with_title": (

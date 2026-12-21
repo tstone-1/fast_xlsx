@@ -599,6 +599,39 @@ All eight fixes were checked against rust_xlsxwriter `main` at 3f11e68: a reprod
 The data validation example of #233 still drew the prompt with the brace written correctly, which is Excel's rule, not the crate's: Excel refuses an array constant anywhere in a data validation formula (`=A2={1}`, `=OR(A2={1,2})`, `=A1={1}+0`, `=SUM({1,2})>A1`) and in a conditional format rule formula (`=A2={1}`, `=OR(A2={1,2})`), and in a formula threshold (`<cfvo type="formula">`: `MAX({1,2})` in a colour scale, `MIN({1,2})` in a data bar; icon thresholds use the same element and were not measured), while `=A2>0` and `MAX(A1:A3)` open and worksheet formulas with array constants open. xlsxturbo 1.15.1 wrote both; `types::has_array_constant` now refuses them, ignoring braces inside `"..."` literals and `'...'` sheet names. The correction was posted on #233.
 
 
+## rust_xlsxwriter 0.107.0
+
+The [published diff](https://github.com/jmcnamara/rust_xlsxwriter/compare/v0.106.0...v0.107.0)
+was read in full, tests and doc comments aside, on 2026-12-21, the day of the release. The registry
+checksum is `aa9eb129d2e27b0ae98885cabe9e6389acfd98c31181294552828b0c6907a248`, and the
+packaged sources match tag `v0.107.0` at `57d33da3c8a215a08f68e876441549e63235c869`. The
+26 commits were unsigned. No build script, no new required dependency (`log` is optional), no
+`utility::check_name` change, and no `unsafe`, process, network or environment access added.
+
+113 workbooks written by the published 1.17.0 wheel and by a build on 0.107.0 (16 chart types
+with nine series settings, combined charts, outlines, formulas) differed in 16 files, each
+one a fix listed below. Excel 16.0.20625 on Windows gave the answers about behaviour.
+
+- #244, outlines: only the summary row or column carries `collapsed`. Where the grid has no
+  such row (rows 1:2 with the summary above, 1048575:1048576 with it below), 0.107.0 writes no
+  marker, while Excel marks the outermost row of the group itself. Excel reads the same levels
+  and hidden rows from both files, and `Outline.ShowLevels` expands and collapses both, so
+  `row_groups` accepts these groups.
+- **A collapsed column group ending on XFD stays refused, for a new reason.** The writer stores
+  XFC:XFD as one `<col min="16383" max="16384">`, and `Outline.ShowLevels(0, 2)` then leaves XFD
+  hidden. With the same file edited to one `<col>` per column it expands, with or without the
+  marker, so the marker is not the cause. A file Excel wrote itself, with the summary on
+  the left, stores one element and has the same fault. It is Excel's, not the crate's: nothing to file.
+- #245, bar charts: `x2_axis` is the secondary value axis and keeps minimum, maximum, major unit,
+  log base and number format; `y2_axis` is the hidden category axis. Read back in Excel. A bar chart
+  combined with a line chart still gets its secondary axes from the line chart's own type, so an x2
+  maximum lands on a category axis and has no effect: `apply_axes` refuses both there.
+- cc2f388: a failed write to the constant-memory temporary file is an `XlsxError::IoError`.
+- #247: `<c:marker>` now follows `<c:spPr>` in scatter series, as the schema requires. Excel
+  opened the old order without a repair prompt.
+- XlsxWriter #1244: no `_xlfn.` inside a quoted sheet name.
+- Not used here: streaming mode (#246) and the `log` feature.
+
 ## Outline groups: two crate defects
 
 Measured 2026-12-11; neither changes what Excel shows.
