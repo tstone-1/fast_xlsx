@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 import zipfile
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import pandas as pd
 import polars as pl
@@ -1122,3 +1122,117 @@ class TestCustomIcons:
     def test_icons_must_be_a_list(self, tmp_xlsx: str) -> None:
         """Icons must be a list."""
         _cf_refused(tmp_xlsx, {"type": "icon_set", "icons": "3_flags"}, "'icons' must be a list of dicts")
+
+
+class TestAcrossColumns:
+    """`across_columns` writes one rule over all columns a key matches."""
+
+    RED: ClassVar[Any] = {"bg_color": "#FFC7CE"}
+    CONFIGS: ClassVar[tuple[dict[str, Any], ...]] = (
+        {"type": "2_color_scale"},
+        {"type": "3_color_scale"},
+        {"type": "data_bar"},
+        {"type": "icon_set", "icon_type": "3_arrows"},
+        {"type": "top", "value": 1, "format": RED},
+        {"type": "bottom", "value": 1, "format": RED},
+        {"type": "average", "format": RED},
+        {"type": "duplicate", "format": RED},
+        {"type": "unique", "format": RED},
+    )
+
+    @staticmethod
+    def _frame() -> pl.DataFrame:
+        return pl.DataFrame(
+            {"region": ["N", "S"], "s_jan": [1, 2], "s_feb": [10, 20], "note": ["", ""], "s_mar": [5, 6]}
+        )
+
+    @staticmethod
+    def _refs(path: str) -> list[str]:
+        return re.findall(r'<conditionalFormatting sqref="([^"]*)"', _sheet_xml(path))
+
+    @pytest.mark.parametrize("config", CONFIGS, ids=lambda c: c["type"])
+    def test_one_rule_over_the_block(self, tmp_xlsx: str, config: Any) -> None:
+        """Neighbours share a range, a gap starts another; False and absent keep one per column."""
+        for across, refs in ((True, ["B2:C3 E2:E3"]), (False, ["B2:B3", "C2:C3", "E2:E3"]), (None, None)):
+            extra = {} if across is None else {"across_columns": across}
+            formats: Any = {"s_*": {**config, **extra}}
+            xlsxturbo.df_to_xlsx(self._frame(), tmp_xlsx, conditional_formats=formats)
+            assert self._refs(tmp_xlsx) == (refs or ["B2:B3", "C2:C3", "E2:E3"])
+            assert _sheet_xml(tmp_xlsx).count("<cfRule ") == (1 if across else 3)
+
+    def test_the_excel_2010_part_of_a_data_bar_has_the_same_ranges(self, tmp_xlsx: str) -> None:
+        """A data bar is written twice, and both parts must name the block."""
+        xlsxturbo.df_to_xlsx(
+            self._frame(), tmp_xlsx,
+            conditional_formats={"s_*": {"type": "data_bar", "solid": True, "across_columns": True}},
+        )
+        assert re.findall(r"<xm:sqref>([^<]*)</xm:sqref>", _sheet_xml(tmp_xlsx)) == ["B2:C3 E2:E3"]
+
+    def test_neighbouring_and_single_columns(self, tmp_xlsx: str) -> None:
+        """One run of columns is one plain range, one column its own."""
+        for key, ref in (("*b", "C2:C3"), ("*", "A2:E3")):
+            formats: Any = {key: {"type": "duplicate", "format": self.RED, "across_columns": True}}
+            xlsxturbo.df_to_xlsx(self._frame(), tmp_xlsx, conditional_formats=formats)
+            assert self._refs(tmp_xlsx) == [ref]
+
+    @pytest.mark.parametrize(
+        ("options", "ref"),
+        [
+            ({"startrow": 4}, "B6:C7 E6:E7"),
+            ({"header": False}, "B1:C2 E1:E2"),
+            ({"table_style": "Medium2", "table_options": {"total_row": True}}, "B2:C3 E2:E3"),
+        ],
+    )
+    def test_covers_the_data_rows_only(self, tmp_xlsx: str, options: Any, ref: str) -> None:
+        """The offset, a missing header and a total row move or bound the ranges."""
+        xlsxturbo.df_to_xlsx(
+            self._frame(), tmp_xlsx,
+            conditional_formats={"s_*": {"type": "average", "format": self.RED, "across_columns": True}}, **options,
+        )
+        assert self._refs(tmp_xlsx) == [ref]
+
+    def test_each_frame_has_its_own_rule(self, tmp_xlsx: str) -> None:
+        """Two frames on one sheet are two blocks."""
+        xlsxturbo.dfs_to_xlsx(
+            [(self._frame(), "S"), (self._frame(), "S", {"startrow": 5})], tmp_xlsx,
+            conditional_formats={"s_*": {"type": "duplicate", "format": self.RED, "across_columns": True}},
+        )
+        assert self._refs(tmp_xlsx) == ["B2:C3 E2:E3", "B7:C8 E7:E8"]
+
+    def test_rules_keep_their_order_when_keys_overlap(self, tmp_xlsx: str) -> None:
+        """The priority follows the order given, across blocks and single columns."""
+        xlsxturbo.df_to_xlsx(
+            self._frame(), tmp_xlsx,
+            conditional_formats={
+                "s_jan": {"type": "top", "value": 1, "format": self.RED},
+                "s_*": [
+                    {"type": "duplicate", "format": self.RED, "across_columns": True},
+                    {"type": "average", "format": self.RED},
+                ],
+                "s_feb": {"type": "unique", "format": self.RED},
+            },
+        )
+        found = re.findall(r'<cfRule type="(\w+)"[^>]*priority="(\d+)"', _sheet_xml(tmp_xlsx))
+        assert [kind for kind, _ in sorted(found, key=lambda rule: int(rule[1]))] == [
+            "top10", "duplicateValues", "aboveAverage", "aboveAverage", "aboveAverage", "uniqueValues",
+        ]
+
+    @pytest.mark.parametrize(
+        "config",
+        [
+            {"type": "cell", "criteria": "greater_than", "value": 1},
+            {"type": "time_period", "criteria": "today"},
+            {"type": "formula", "formula": "=A2>1"},
+        ],
+        ids=lambda c: c["type"],
+    )
+    def test_refused_where_it_would_change_nothing(self, tmp_xlsx: str, config: Any) -> None:
+        """These types test each cell on its own."""
+        _cf_refused(tmp_xlsx, {**config, "across_columns": True}, "across_columns")
+
+    def test_a_wrong_type_is_refused_without_rows_too(self, tmp_xlsx: str) -> None:
+        """The key takes a bool."""
+        formats: Any = {"s_*": {"type": "duplicate", "across_columns": "yes"}}
+        for frame in (self._frame(), self._frame().head(0)):
+            with pytest.raises(xlsxturbo.ConfigurationError, match="across_columns"):
+                xlsxturbo.df_to_xlsx(frame, tmp_xlsx, conditional_formats=formats)

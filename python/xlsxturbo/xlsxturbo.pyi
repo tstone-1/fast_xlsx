@@ -345,6 +345,8 @@ def df_to_xlsx(
         conditional_formats: Dict mapping column names to conditional format configs.
             Supported types: '2_color_scale', '3_color_scale', 'data_bar', 'icon_set', 'cell',
             'top', 'bottom', 'average', 'duplicate', 'unique', 'time_period', 'formula'.
+            'across_columns': True makes one rule over all matched columns (scales, bars,
+            icons, 'top', 'bottom', 'average', 'duplicate', 'unique').
             Every name or pattern must match at least one column.
             Example: {'score': {'type': '2_color_scale', 'min_color': '#FF0000', 'max_color': '#00FF00'}}
         formula_columns: Dict mapping new column names to Excel formula templates.
@@ -661,6 +663,8 @@ def dfs_to_xlsx(
         conditional_formats: Dict mapping column names to conditional format configs.
             Supported types: '2_color_scale', '3_color_scale', 'data_bar', 'icon_set', 'cell',
             'top', 'bottom', 'average', 'duplicate', 'unique', 'time_period', 'formula'.
+            'across_columns': True makes one rule over all matched columns (scales, bars,
+            icons, 'top', 'bottom', 'average', 'duplicate', 'unique').
             Every name or pattern must match at least one column.
         formula_columns: Dict mapping new column names to Excel formula templates.
             Use {row} placeholder for the current row number (1-based Excel row).

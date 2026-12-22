@@ -46,14 +46,14 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx",
 
 | Type | Options |
 |------|---------|
-| `2_color_scale` | `min_color`, `max_color`, `min_value`, `max_value`, `min_type`, `max_type` |
-| `3_color_scale` | `min_color`, `mid_color`, `max_color`, `min_value`, `mid_value`, `max_value`, `min_type`, `mid_type`, `max_type` |
-| `data_bar` | `bar_color`, `border_color`, `solid`, `direction`, `min_value`, `max_value`, `min_type`, `max_type`, `negative_bar_color`, `negative_border_color`, `show_border`, `axis_position`, `axis_color`, `bar_only` |
-| `icon_set` | `icon_type`, `reverse`, `icons_only`, `icons` |
+| `2_color_scale` | `min_color`, `max_color`, `min_value`, `max_value`, `min_type`, `max_type`, `across_columns` |
+| `3_color_scale` | `min_color`, `mid_color`, `max_color`, `min_value`, `mid_value`, `max_value`, `min_type`, `mid_type`, `max_type`, `across_columns` |
+| `data_bar` | `bar_color`, `border_color`, `solid`, `direction`, `min_value`, `max_value`, `min_type`, `max_type`, `negative_bar_color`, `negative_border_color`, `show_border`, `axis_position`, `axis_color`, `bar_only`, `across_columns` |
+| `icon_set` | `icon_type`, `reverse`, `icons_only`, `icons`, `across_columns` |
 | `cell` | `criteria`, `value`, `min_value`, `max_value`, `format`, `stop_if_true` |
-| `top`, `bottom` | `value`, `percent`, `format`, `stop_if_true` |
-| `average` | `criteria`, `format`, `stop_if_true` |
-| `duplicate`, `unique` | `format`, `stop_if_true` |
+| `top`, `bottom` | `value`, `percent`, `format`, `stop_if_true`, `across_columns` |
+| `average` | `criteria`, `format`, `stop_if_true`, `across_columns` |
+| `duplicate`, `unique` | `format`, `stop_if_true`, `across_columns` |
 | `time_period` | `criteria`, `format`, `stop_if_true` |
 | `formula` | `formula`, `format`, `stop_if_true` |
 
@@ -69,6 +69,35 @@ conditional_formats={'share_*': {'type': 'data_bar', 'min_value': 0, 'max_value'
 Both must be finite numbers, and `min_value` may not be greater than `max_value`
 (equal bounds are accepted). On a `3_color_scale` the midpoint stays at the 50th percentile
 unless `mid_value` sets it.
+
+**One rule over several columns.** A pattern key writes one rule per matched column, and
+each rule looks at its own column only: `top` with `value=1` marks one value in every
+column. With `across_columns=True` all matched columns share one rule, so it marks the
+highest value of the whole block:
+
+```python
+import xlsxturbo
+import pandas as pd
+
+df = pd.DataFrame({
+    'region': ['North', 'South', 'West'],
+    'sales_jan': [1, 2, 3],
+    'sales_feb': [10, 20, 3],
+})
+
+xlsxturbo.df_to_xlsx(df, "block.xlsx", conditional_formats={
+    'sales_*': [
+        {'type': '2_color_scale', 'min_color': '#FFFFFF', 'max_color': '#51CF66',
+         'across_columns': True},
+        {'type': 'duplicate', 'format': {'bold': True}, 'across_columns': True},
+    ],
+})
+```
+
+It works for colour scales, data bars, icon sets, `top`, `bottom`, `average`, `duplicate`
+and `unique`. The other types test each cell on its own, so they refuse the key. The
+columns do not have to be next to each other, and only the DataFrame's data rows are
+covered. Each DataFrame on a sheet has its own rule.
 
 **Scale rule types.** `min_type`, `mid_type` and `max_type` say what the matching value
 means:
@@ -187,7 +216,7 @@ of the same cells when this one applies.
 |------|------|------------|
 | `top`, `bottom` | `value` (1 to 1000), `percent` | The `value` highest or lowest values; with `percent=True`, the top or bottom `value` percent (1 to 100) |
 | `average` | `criteria` | `above` (default), `below`, `equal_or_above`, `equal_or_below`, `1_std_dev_above`, `1_std_dev_below`, `2_std_dev_above`, `2_std_dev_below`, `3_std_dev_above`, `3_std_dev_below` |
-| `duplicate`, `unique` | - | Values that occur more than once in the column, or exactly once |
+| `duplicate`, `unique` | - | Values that occur more than once in the column, or exactly once (in all matched columns with `across_columns`) |
 | `time_period` | `criteria` | Dates `yesterday`, `today`, `tomorrow`, `last_7_days`, `last_week`, `this_week`, `next_week`, `last_month`, `this_month`, `next_month`, counted from the day the file is opened |
 | `formula` | `formula` | Cells for which the formula, starting with `=`, is true |
 

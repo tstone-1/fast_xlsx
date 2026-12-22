@@ -318,6 +318,9 @@ class ConditionalFormat(_ConditionalRequired, total=False):
     format: _ConditionalCellFormat  # Format to apply when condition is met (bg_color, font_color, bold, etc.)
     stop_if_true: bool  # Rule types only: when this rule applies, Excel skips the later ones
     percent: bool  # 'top'/'bottom': value is a percentage of the cells
+    # One rule over all matched columns instead of one per column (default False).
+    # Not for 'cell', 'time_period' and 'formula'.
+    across_columns: bool
     formula: str  # 'formula' type: the condition, starting with '='; no array constant such as {1,2}
 
 

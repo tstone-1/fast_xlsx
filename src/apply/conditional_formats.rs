@@ -5,6 +5,7 @@ use crate::parse::{
 };
 use crate::types::{pytype_name, reject_array_constant, ConditionalFormatConfigs, OptionMap};
 use pyo3::prelude::*;
+use rust_xlsxwriter::utility::cell_range;
 use rust_xlsxwriter::{
     ConditionalFormat, ConditionalFormat2ColorScale, ConditionalFormat3ColorScale,
     ConditionalFormatAverage, ConditionalFormatAverageRule, ConditionalFormatBlank,
@@ -82,29 +83,47 @@ impl BuiltFormat {
         result.map_err(|e| format!("Failed to add {}: {}", self.what(), e))
     }
 
-    /// Add the format to one column's data rows.
+    /// Make this one rule over several ranges (`"B2:B4 D2:D4"`), which
+    /// [`Self::add`] then writes in place of the range it is given.
+    ///
+    /// Only the types whose rule compares a cell with the others in its range
+    /// take `across_columns`; the key is refused for the rest, so they never
+    /// get here.
+    fn over_ranges(self, ranges: &str) -> Self {
+        match self {
+            Self::TwoColorScale(cf) => Self::TwoColorScale(cf.set_multi_range(ranges)),
+            Self::ThreeColorScale(cf) => Self::ThreeColorScale(cf.set_multi_range(ranges)),
+            Self::DataBar(cf) => Self::DataBar(cf.set_multi_range(ranges)),
+            Self::IconSet(cf) => Self::IconSet(cf.set_multi_range(ranges)),
+            Self::Top(cf) => Self::Top(cf.set_multi_range(ranges)),
+            Self::Average(cf) => Self::Average(cf.set_multi_range(ranges)),
+            Self::Duplicate(cf, what) => Self::Duplicate(cf.set_multi_range(ranges), what),
+            other => other,
+        }
+    }
+
+    /// Add the format to the data rows of the columns `first_col` to `last_col`.
     fn add(
         &self,
         worksheet: &mut Worksheet,
-        col_idx: u16,
-        data_start_row: u32,
-        data_end_row: u32,
+        (first_col, last_col): (u16, u16),
+        (r0, r1): (u32, u32),
     ) -> Result<(), String> {
-        let (r0, r1, c) = (data_start_row, data_end_row, col_idx);
+        let (c, d) = (first_col, last_col);
         let result = match self {
-            Self::TwoColorScale(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::ThreeColorScale(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::DataBar(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::IconSet(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Blank(cf, _) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Error(cf, _) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Text(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Range(cf) | Self::Cell(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Top(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Average(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Duplicate(cf, _) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Date(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
-            Self::Formula(cf) => worksheet.add_conditional_format(r0, c, r1, c, cf),
+            Self::TwoColorScale(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::ThreeColorScale(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::DataBar(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::IconSet(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Blank(cf, _) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Error(cf, _) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Text(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Range(cf) | Self::Cell(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Top(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Average(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Duplicate(cf, _) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Date(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
+            Self::Formula(cf) => worksheet.add_conditional_format(r0, c, r1, d, cf),
         };
         result
             .map(|_| ())
@@ -894,6 +913,10 @@ const MAX_FORMULA_CHARS: usize = 8192;
 /// look is the format and which Excel never stops at) takes besides its own.
 const RULE_OPTION_KEYS: [&str; 3] = ["type", "format", "stop_if_true"];
 
+/// Makes one rule over all matched columns instead of one per column. Taken by
+/// the types whose rule compares a cell with the others in its range.
+const ACROSS_COLUMNS: &str = "across_columns";
+
 /// `RULE_OPTION_KEYS` plus a type's own keys.
 fn rule_keys(extra: &[&'static str]) -> Vec<&'static str> {
     let mut keys = RULE_OPTION_KEYS.to_vec();
@@ -1053,7 +1076,7 @@ fn build_single_conditional_format(
     py: Python<'_>,
     col_pattern: &str,
     config: &HashMap<String, Py<PyAny>>,
-) -> Result<BuiltFormat, String> {
+) -> Result<(BuiltFormat, bool), String> {
     let view = OptionMap::new(
         py,
         config,
@@ -1078,6 +1101,7 @@ fn build_single_conditional_format(
                     "max_value",
                     "min_type",
                     "max_type",
+                    ACROSS_COLUMNS,
                 ],
             )?;
             build_2_color_scale(&view)
@@ -1096,6 +1120,7 @@ fn build_single_conditional_format(
                     "min_type",
                     "mid_type",
                     "max_type",
+                    ACROSS_COLUMNS,
                 ],
             )?;
             build_3_color_scale(&view)
@@ -1119,6 +1144,7 @@ fn build_single_conditional_format(
                     "axis_position",
                     "axis_color",
                     "bar_only",
+                    ACROSS_COLUMNS,
                 ],
             )?;
             build_data_bar(&view)
@@ -1126,7 +1152,14 @@ fn build_single_conditional_format(
         "icon_set" | "iconset" => {
             view.reject_unknown_for(
                 &format_type,
-                &["type", "icon_type", "reverse", "icons_only", "icons"],
+                &[
+                    "type",
+                    "icon_type",
+                    "reverse",
+                    "icons_only",
+                    "icons",
+                    ACROSS_COLUMNS,
+                ],
             )?;
             build_icon_set(&view)
         }
@@ -1146,15 +1179,18 @@ fn build_single_conditional_format(
             build_cell_conditional(&view, col_pattern)
         }
         "top" | "bottom" => {
-            view.reject_unknown_for(&format_type, &rule_keys(&["value", "percent"]))?;
+            view.reject_unknown_for(
+                &format_type,
+                &rule_keys(&["value", "percent", ACROSS_COLUMNS]),
+            )?;
             build_top(&view, format_type.eq_ignore_ascii_case("bottom"))
         }
         "average" => {
-            view.reject_unknown_for(&format_type, &rule_keys(&["criteria"]))?;
+            view.reject_unknown_for(&format_type, &rule_keys(&["criteria", ACROSS_COLUMNS]))?;
             build_average(&view)
         }
         "duplicate" | "unique" => {
-            view.reject_unknown_for(&format_type, &rule_keys(&[]))?;
+            view.reject_unknown_for(&format_type, &rule_keys(&[ACROSS_COLUMNS]))?;
             build_duplicate(&view, format_type.eq_ignore_ascii_case("unique"))
         }
         "time_period" => {
@@ -1174,7 +1210,20 @@ fn build_single_conditional_format(
         )),
     }?;
     built.validate()?;
-    Ok(built)
+    let across_columns = view.bool(ACROSS_COLUMNS)?.unwrap_or(false);
+    Ok((built, across_columns))
+}
+
+/// Group sorted column indices into runs of neighbours, `(first, last)` each.
+fn column_runs(columns: &[u16]) -> Vec<(u16, u16)> {
+    let mut runs: Vec<(u16, u16)> = Vec::new();
+    for &column in columns {
+        match runs.last_mut() {
+            Some((_, last)) if *last + 1 == column => *last = column,
+            _ => runs.push((column, column)),
+        }
+    }
+    runs
 }
 
 /// Apply conditional formats to a worksheet
@@ -1212,12 +1261,27 @@ pub(crate) fn apply_conditional_formats(
         // loop order (config, then column) is the order rules are written in,
         // and so their priority.
         for config in configs {
-            let built = build_single_conditional_format(py, col_pattern, config)?;
-            let Some((data_start_row, data_end_row)) = data_rows else {
+            let (built, across_columns) = build_single_conditional_format(py, col_pattern, config)?;
+            let Some(rows) = data_rows else {
                 continue;
             };
-            for &col_idx in &col_indices {
-                built.add(worksheet, col_idx, data_start_row, data_end_row)?;
+            if !across_columns {
+                for &col_idx in &col_indices {
+                    built.add(worksheet, (col_idx, col_idx), rows)?;
+                }
+                continue;
+            }
+            let runs = column_runs(&col_indices);
+            if let [run] = runs[..] {
+                built.add(worksheet, run, rows)?;
+            } else {
+                let ranges: Vec<String> = runs
+                    .iter()
+                    .map(|&(first, last)| cell_range(rows.0, first, rows.1, last))
+                    .collect();
+                built
+                    .over_ranges(&ranges.join(" "))
+                    .add(worksheet, runs[0], rows)?;
             }
         }
     }

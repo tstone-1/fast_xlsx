@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `header_formats` formats the headers of single columns by name or pattern, on top of
   `header_format`. It also matches the names in `formula_columns` and works in
   constant-memory mode (#94).
+- `across_columns` in a conditional format makes one rule over all columns a key matches,
+  so that a colour scale, data bar, icon set, `top`, `bottom`, `average`, `duplicate` or
+  `unique` rule covers them as one block (#96).
 
 ### Fixed
 

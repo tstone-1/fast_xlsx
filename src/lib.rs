@@ -790,7 +790,9 @@ fn csv_to_xlsx(
 ///                     Example: {"price_*": {"bg_color": "#D6EAF8", "num_format": "$#,##0.00"}}
 ///     conditional_formats: Dict mapping column names/patterns to conditional format configs (default: None)
 ///                          Supported types: 2_color_scale, 3_color_scale, data_bar, icon_set, cell,
-///                          top, bottom, average, duplicate, unique, time_period, formula
+///                          top, bottom, average, duplicate, unique, time_period, formula.
+///                          "across_columns": True makes one rule over all matched columns
+///                          (scales, bars, icons, top, bottom, average, duplicate, unique).
 ///                          Example: {"score": {"type": "2_color_scale", "min_color": "#FF0000", "max_color": "#00FF00"}}
 ///     formula_columns: Dict mapping column names to Excel formula templates (default: None).
 ///                      Use {row} as placeholder for the current row number.
@@ -1320,7 +1322,9 @@ fn version() -> &'static str {
 ///                     Example: {"price_*": {"bg_color": "#D6EAF8", "num_format": "$#,##0.00"}}
 ///     conditional_formats: Dict mapping column names/patterns to conditional format configs (default: None)
 ///                          Supported types: 2_color_scale, 3_color_scale, data_bar, icon_set, cell,
-///                          top, bottom, average, duplicate, unique, time_period, formula
+///                          top, bottom, average, duplicate, unique, time_period, formula.
+///                          "across_columns": True makes one rule over all matched columns
+///                          (scales, bars, icons, top, bottom, average, duplicate, unique).
 ///                          Example: {"score": {"type": "2_color_scale", "min_color": "#FF0000", "max_color": "#00FF00"}}
 ///     formula_columns: Dict mapping column names to Excel formula templates (default: None).
 ///                      Use {row} as placeholder for the current row number.
