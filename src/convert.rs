@@ -6,13 +6,14 @@ use crate::apply::{
     apply_conditional_formats, apply_formula_columns, apply_hyperlinks, apply_ignore_errors,
     apply_images, apply_merged_ranges, apply_page_setup, apply_protection, apply_rich_text,
     apply_row_groups, apply_sheet_view, apply_sparklines, apply_table_options, apply_textboxes,
-    apply_validations, cell_writes, plan_pivot_tables, reject_total_row_writes, table_headers,
-    CellWriteSpan, FrameArea, PivotRequest,
+    apply_validations, cell_writes, format_only_cells, plan_pivot_tables, reject_total_row_writes,
+    table_headers, CellWriteSpan, FormatBases, FrameArea, PivotRequest,
 };
 use crate::errors::FileFailure;
 use crate::parse::{
-    build_column_formats, build_header_formats, matches_pattern, parse_table_style, parse_value,
-    sanitize_table_name, MAX_COLUMN_1BASED, MAX_ROW_1BASED,
+    build_column_formats, build_header_formats, first_matching_format, matches_pattern,
+    merge_format_dicts, parse_table_style, parse_value, sanitize_table_name, MAX_COLUMN_1BASED,
+    MAX_ROW_1BASED,
 };
 use crate::types::{
     extract_columns, is_polars_dataframe, CellValue, ComplexOptionValue, DateOrder,
@@ -747,6 +748,7 @@ pub(crate) fn write_frame(
     opts: &EffectiveOpts<'_>,
     table_header_edits: &[CellWriteSpan<'_>],
     sheet_writes: &[CellWriteSpan<'_>],
+    format_bases: &mut FormatBases,
 ) -> Result<FrameOutcome, ConvertError> {
     reject_autofilter_conflicts(config).map_err(ConvertError::Config)?;
     let table_options = requested_table_options(config, opts).map_err(ConvertError::Config)?;
@@ -994,6 +996,11 @@ pub(crate) fn write_frame(
             if let Some(unit) = units.get_mut(col_idx) {
                 *unit = unit.add(written);
             }
+            if !format_bases.is_empty() {
+                if let Some(base) = format_bases.get_mut(&(row_idx, col_idx as u16)) {
+                    base.written = written;
+                }
+            }
         }
         if width != columns.len() {
             return Err(ConvertError::Config(format!(
@@ -1109,6 +1116,26 @@ pub(crate) fn write_frame(
                     8.43
                 }
             }));
+        }
+    }
+
+    // The formats this frame gave to the cells that `cells` formats on top.
+    // A formula column's data cells carry none.
+    for (&(row, col), base) in format_bases.iter_mut() {
+        let Some(name) = header_names.get(usize::from(col)) else {
+            continue;
+        };
+        if config.include_header && row == config.startrow {
+            let own = first_matching_format(name, opts.header_formats);
+            base.format = match (opts.header_format, own) {
+                (header, Some(own)) => merge_format_dicts(py, header, own),
+                (Some(header), None) => merge_format_dicts(py, None, header),
+                (None, None) => continue,
+            };
+        } else if (config.startrow..row_idx).contains(&row) && col < col_count {
+            if let Some(own) = first_matching_format(name, opts.column_formats) {
+                base.format = merge_format_dicts(py, None, own);
+            }
         }
     }
 
@@ -1351,6 +1378,11 @@ pub(crate) fn write_configured_sheet(
     } else {
         Vec::new()
     };
+    let mut format_bases = if config.constant_memory || !opts.formats_without_value() {
+        FormatBases::new()
+    } else {
+        format_only_cells(&cell_writes(sheet_name, &opts)).map_err(ConvertError::Config)?
+    };
     let frame = write_frame(
         py,
         worksheet,
@@ -1360,6 +1392,7 @@ pub(crate) fn write_configured_sheet(
         &opts,
         &header_edits,
         &sheet_writes,
+        &mut format_bases,
     )?;
     finish_sheet(
         worksheet,
@@ -1369,7 +1402,8 @@ pub(crate) fn write_configured_sheet(
         &frame.content_widths,
     )
     .map_err(ConvertError::Config)?;
-    apply_cell_options(py, worksheet, config, &opts).map_err(ConvertError::Config)?;
+    apply_cell_options(py, worksheet, config, &opts, &mut format_bases)
+        .map_err(ConvertError::Config)?;
     Ok(frame)
 }
 
@@ -1644,6 +1678,7 @@ pub(crate) fn apply_cell_options(
     worksheet: &mut Worksheet,
     config: &WriteConfig<'_>,
     opts: &EffectiveOpts<'_>,
+    format_bases: &mut FormatBases,
 ) -> Result<(), String> {
     if config.constant_memory {
         return Ok(());
@@ -1719,7 +1754,7 @@ pub(crate) fn apply_cell_options(
     // Apply cells (arbitrary cell writes, after all DataFrame data)
     if let Some(cells) = opts.cells {
         if !cells.is_empty() {
-            apply_cells(py, worksheet, cells)?;
+            apply_cells(py, worksheet, cells, format_bases)?;
         }
     }
 

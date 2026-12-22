@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `across_columns` in a conditional format makes one rule over all columns a key matches,
   so that a colour scale, data bar, icon set, `top`, `bottom`, `average`, `duplicate` or
   `unique` rule covers them as one block (#96).
+- A `cells` entry without `value` keeps the cell's content and puts its format keys on top
+  of the format the cell has. Before, it raised `ConfigurationError` (#95).
 
 ### Fixed
 

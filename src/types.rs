@@ -452,7 +452,8 @@ pub(crate) type ConditionalFormatConfigs = IndexMap<String, Vec<HashMap<String, 
 pub(crate) struct CellWrite {
     pub(crate) row: u32,
     pub(crate) col: u16,
-    pub(crate) value: Py<PyAny>,
+    /// `None` when the entry gives a format alone: the cell keeps its content.
+    pub(crate) value: Option<Py<PyAny>>,
     /// String subclasses can compute a different display value on each call.
     /// A table header and its later cell write share the rendered text for that sheet.
     pub(crate) header_text: std::cell::RefCell<HashMap<String, Py<pyo3::types::PyString>>>,
@@ -1330,6 +1331,12 @@ pub(crate) const WHOLE_SHEET_OPTIONS: &[&str] = &[
 ];
 
 impl<'a> EffectiveOpts<'a> {
+    /// Whether a `cells` entry gives a format without a value.
+    pub(crate) fn formats_without_value(&self) -> bool {
+        self.cells
+            .is_some_and(|cells| cells.iter().any(|cell| cell.value.is_none()))
+    }
+
     /// The options of a second or later frame on a sheet.
     ///
     /// The frame-bound options stay as merged. The cell-addressed ones are

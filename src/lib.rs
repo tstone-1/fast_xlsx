@@ -883,6 +883,8 @@ fn csv_to_xlsx(
 ///            shorthand keys "num_format", "font_name", "quote_prefix", "align_horizontal",
 ///            "align_vertical" and "wrap_text", which override the same key in "format".
 ///            Cells are written after all DataFrame data, so they can overwrite data cells.
+///            A dict without "value" keeps the cell's content and puts its format keys on
+///            top of the format the cell has, e.g. {"B2": {"format": {"bg_color": "#FFFF00"}}}.
 ///            Example: {"B9": "Label", "D6": {"value": "000123456789", "num_format": "@"}}
 ///     page_setup: Dict of print settings for the sheet (default: None). Keys:
 ///                 orientation ("portrait", "landscape"), paper_size (index 0-47 or 50-118, or
@@ -1395,6 +1397,8 @@ fn version() -> &'static str {
 ///            shorthand keys "num_format", "font_name", "quote_prefix", "align_horizontal",
 ///            "align_vertical" and "wrap_text", which override the same key in "format".
 ///            Cells are written after all DataFrame data, so they can overwrite data cells.
+///            A dict without "value" keeps the cell's content and puts its format keys on
+///            top of the format the cell has, e.g. {"B2": {"format": {"bg_color": "#FFFF00"}}}.
 ///            Example: {"B9": "Label", "D6": {"value": "000123456789", "num_format": "@"}}
 ///     page_setup: Dict of print settings for the sheet (default: None). Keys:
 ///                 orientation ("portrait", "landscape"), paper_size (index 0-47 or 50-118, or
@@ -1870,6 +1874,27 @@ fn dfs_to_xlsx<'py>(
         }
     }
 
+    // Per sheet, the cells that a `cells` entry formats without a value.
+    let mut format_bases: HashMap<usize, apply::FormatBases> = HashMap::new();
+    if !constant_memory {
+        for (first, members) in sheet_members.iter().enumerate() {
+            if !members
+                .iter()
+                .any(|&m| effective[m].formats_without_value())
+            {
+                continue;
+            }
+            let sheet = &entries[first].name;
+            let writes: Vec<_> = members
+                .iter()
+                .flat_map(|&m| apply::cell_writes(sheet, &effective[m]))
+                .collect();
+            let bases = apply::format_only_cells(&writes)
+                .map_err(|e| errors::configuration(format!("sheet '{sheet}': {e}")))?;
+            format_bases.insert(first, bases);
+        }
+    }
+
     let write_config = |index: usize| {
         let entry = &entries[index];
         let sheet_row_heights = entry.config.row_heights.as_ref().or(row_heights.as_ref());
@@ -1900,6 +1925,7 @@ fn dfs_to_xlsx<'py>(
                 .map_err(|e| in_sheet(e.to_string()))?
         };
         let edits = table_header_edits.get(&(entry.first, entry.startrow));
+        let sheet_bases = format_bases.entry(entry.first).or_default();
         let frame = write_frame(
             py,
             worksheet,
@@ -1909,6 +1935,7 @@ fn dfs_to_xlsx<'py>(
             &effective[index],
             edits.map_or(&[], Vec::as_slice),
             sheet_writes.get(&entry.first).map_or(&[], Vec::as_slice),
+            sheet_bases,
         )
         .map_err(frame_error)?;
         stats.push((frame.rows, frame.total_cols));
@@ -1931,10 +1958,16 @@ fn dfs_to_xlsx<'py>(
             // The cell-addressed options come last, entry by entry, so that
             // `cells` can overwrite the data of any frame on the sheet.
             for &member in members {
-                apply_cell_options(py, worksheet, &write_config(member), &effective[member])
-                    .map_err(|e| {
-                        errors::configuration(format!("sheet '{}': {}", entries[member].name, e))
-                    })?;
+                apply_cell_options(
+                    py,
+                    worksheet,
+                    &write_config(member),
+                    &effective[member],
+                    sheet_bases,
+                )
+                .map_err(|e| {
+                    errors::configuration(format!("sheet '{}': {}", entries[member].name, e))
+                })?;
             }
         }
     }

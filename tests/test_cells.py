@@ -87,13 +87,12 @@ class TestCells:
         wb.close()
 
     def test_cell_dict_missing_value_key(self, tmp_xlsx: str) -> None:
-        """Dict-style cell without 'value' key raises ValueError."""
+        """A dict with neither 'value' nor a format key that is set raises ValueError."""
         df = pd.DataFrame({"a": [1]})
-        with pytest.raises(ValueError, match="missing 'value' key"):
-            # Deliberately omits the required 'value' key -- that is what is
-            # under test. The shape marks it required since 0.19.1, so the
-            # checker is right and the ignore is the assertion.
-            xlsxturbo.df_to_xlsx(df, tmp_xlsx, cells={"A1": {"num_format": "@"}})  # type: ignore[dict-item]
+        entries: list[Any] = [{}, {"format": {}}, {"format": None}, {"num_format": None}, {"format": {"bold": None}}]
+        for entry in entries:
+            with pytest.raises(ValueError, match=r"cells\['A1'\] dict missing 'value' key"):
+                xlsxturbo.df_to_xlsx(df, tmp_xlsx, cells={"A1": entry})
 
     def test_cell_dict_unknown_key_raises(self, tmp_xlsx: str) -> None:
         """A stray key like 'bold' (a format concern, not a cell key) is rejected, not silently dropped."""

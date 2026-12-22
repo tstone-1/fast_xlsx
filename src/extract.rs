@@ -1951,7 +1951,7 @@ pub(crate) fn extract_cells(py_dict: &Bound<'_, pyo3::types::PyDict>) -> PyResul
             cells.push(CellWrite {
                 row,
                 col,
-                value: value.unbind(),
+                value: Some(value.unbind()),
                 header_text: Default::default(),
                 format: None,
                 context,
@@ -1961,9 +1961,9 @@ pub(crate) fn extract_cells(py_dict: &Bound<'_, pyo3::types::PyDict>) -> PyResul
         let mut valid_keys = vec!["value", "format"];
         valid_keys.extend_from_slice(&CELL_FORMAT_SHORTHANDS);
         reject_unknown_dict_keys(d, &context, &valid_keys)?;
-        let val = d.get_item("value")?.ok_or_else(|| {
-            crate::errors::configuration(format!("{} dict missing 'value' key", context))
-        })?;
+        // Absent is not `None`: without the key the cell keeps its content and
+        // only its format changes.
+        let val = d.get_item("value")?;
 
         // The shorthands are type-checked here, at extract time, so a wrong
         // type is refused before any sheet is written and the message names
@@ -2013,10 +2013,17 @@ pub(crate) fn extract_cells(py_dict: &Bound<'_, pyo3::types::PyDict>) -> PyResul
                 fields.insert(key.to_string(), value.unbind());
             }
         }
+        if val.is_none() && fields.values().all(|v| v.bind(d.py()).is_none()) {
+            return Err(crate::errors::configuration(format!(
+                "cells['{}'] dict missing 'value' key; without it the entry needs at least \
+                 one format key that is not None",
+                cell_ref
+            )));
+        }
         cells.push(CellWrite {
             row,
             col,
-            value: val.unbind(),
+            value: val.map(Bound::unbind),
             header_text: Default::default(),
             format: (!fields.is_empty()).then_some(fields),
             context: format_context,

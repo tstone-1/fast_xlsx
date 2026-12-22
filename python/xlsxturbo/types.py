@@ -1050,20 +1050,14 @@ class ArrayFormulaOptions(_ArrayFormulaRequired, total=False):
     dynamic: bool  # Force dynamic array metadata even for ordinary expressions.
 
 
-class _CellValueRequired(TypedDict):
-    """Required field of :class:`CellValueOptions`; see there for the full shape.
+class CellValueOptions(TypedDict, total=False):
+    """Options for a cell write with custom formatting.
 
-    Split out so the requirement is expressed in the type rather than only
-    in prose. A single ``total=False`` TypedDict would let a checker accept
-    an empty dict, which the runtime rejects.
+    Without ``value`` the cell keeps its content, and the format keys go on top
+    of the format it has; at least one of them is then required.
     """
 
-    value: str | int | float | bool | date | datetime | None  # The cell value (required); None writes an empty cell
-
-
-class CellValueOptions(_CellValueRequired, total=False):
-    """Options for a cell write with custom formatting."""
-
+    value: str | int | float | bool | date | datetime | None  # The cell value; None writes an empty cell
     format: ColumnFormat | None  # Reusable full format; non-None shorthand fields override it
     num_format: str  # Excel number format string, e.g. '@' for text, '0.00' for decimal
     font_name: str  # Font family, e.g. 'Arial'

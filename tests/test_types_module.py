@@ -259,7 +259,6 @@ REQUIRED_FIELDS: dict[str, tuple[str, dict[str, object]]] = {
     "ChartOptions": ("type", {"charts": {"D2": {}}}),
     "SparklineOptions": ("range", {"sparklines": {"D2": {}}}),
     "ArrayFormulaOptions": ("formula", {"array_formulas": {"D1": {"dynamic": True}}}),
-    "CellValueOptions": ("value", {"cells": {"D1": {}}}),
     "PivotValueField": ("field", {"pivot_tables": {"Pivot!A3": {"values": [{}]}}}),
     "UnprotectedRange": ("range", {"protection": {"unprotected_ranges": [{"name": "Inputs"}]}}),
     "RowGroup": ("rows", {"row_groups": [{"collapsed": True}]}),
@@ -327,8 +326,9 @@ REQUIRED_PROBE_IDS = [f"{shape}.{field}" for shape, field, _ in REQUIRED_PROBES]
 # every field is optional in the type -> a call with the shape empty, which
 # the runtime refuses. ``ChartSeriesOptions`` needs one of
 # ``values_range``/``values``/``data_range``; ``ChartFill`` needs ``color``
-# unless ``none`` is True.
+# unless ``none`` is True; ``CellValueOptions`` needs ``value`` or a format key.
 CONDITIONAL_REQUIRED: dict[str, dict[str, object]] = {
+    "CellValueOptions": {"cells": {"D1": {}}},
     "ChartSeriesOptions": {"charts": {"D2": {"type": "line", "series": [{}]}}},
     "ChartFill": {
         "charts": {"D2": {"type": "column", "series": [{"values_range": _CHART_SERIES, "fill": {}}]}}

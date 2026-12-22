@@ -79,7 +79,8 @@ xlsxturbo.df_to_xlsx(
 - The names in `formula_columns` can be matched too.
 - A pattern that matches no column raises `ConfigurationError`. With `header=False` the
   option has no effect, but it is still checked.
-- An entry in `cells` for a header cell replaces its value and its format.
+- An entry in `cells` with a `value` for a header cell replaces its value and its format;
+  [without a `value`](cells.md#format-a-cell-without-changing-its-value) it adds to the format.
 
 > **Note:** Unknown keys (e.g. `'color'` instead of `'font_color'`) and wrong value types raise an error listing the valid options. Applies to `header_format`, `header_formats`, `column_formats`, `conditional_formats[...]['format']`, `images`, `validations`, `textboxes`, `charts`, `sparklines`, and `rich_text` segment formats.
 >

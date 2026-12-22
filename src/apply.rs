@@ -23,7 +23,8 @@ mod validations;
 
 pub(crate) use annotations::{apply_comments, apply_hyperlinks, apply_merged_ranges};
 pub(crate) use cells::{
-    apply_cells, cell_writes, check_array_writes, table_headers, CellWriteSpan,
+    apply_cells, cell_writes, check_array_writes, format_only_cells, table_headers, CellWriteSpan,
+    FormatBases,
 };
 pub(crate) use charts::apply_charts;
 pub(crate) use conditional_formats::apply_conditional_formats;

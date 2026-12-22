@@ -747,6 +747,38 @@ pub(crate) fn parse_column_format(
     parse_format_dict(py, fmt_dict, FormatScope::Column, context)
 }
 
+/// Put the keys of `over` on top of those of `base`, one by one. A `None` in
+/// `over` keeps the base value; any other value, `False` included, replaces it.
+pub(crate) fn merge_format_dicts(
+    py: Python<'_>,
+    base: Option<&HashMap<String, Py<PyAny>>>,
+    over: &HashMap<String, Py<PyAny>>,
+) -> HashMap<String, Py<PyAny>> {
+    let mut merged: HashMap<String, Py<PyAny>> = HashMap::new();
+    for (key, value) in base.into_iter().flatten() {
+        merged.insert(key.clone(), value.clone_ref(py));
+    }
+    for (key, value) in over {
+        // A `None` under an unknown key still has to reach the key check.
+        if !value.bind(py).is_none() || !merged.contains_key(key) {
+            merged.insert(key.clone(), value.clone_ref(py));
+        }
+    }
+    merged
+}
+
+/// The format dict a column name takes from a pattern-keyed option: that of the
+/// first matching pattern, as [`build_column_formats`] decides it.
+pub(crate) fn first_matching_format<'a>(
+    name: &str,
+    formats: Option<&'a IndexMap<String, HashMap<String, Py<PyAny>>>>,
+) -> Option<&'a HashMap<String, Py<PyAny>>> {
+    formats?
+        .iter()
+        .find(|(pattern, _)| matches_pattern(name, pattern))
+        .map(|(_, dict)| dict)
+}
+
 /// Build the header format of each name in `names`: the frame's columns, then
 /// the formula columns.
 ///
@@ -771,16 +803,7 @@ pub(crate) fn build_header_formats(
     let mut decided = vec![false; names.len()];
     for (pattern, dict) in overrides {
         let context = format!("header_formats['{pattern}']");
-        let mut merged: HashMap<String, Py<PyAny>> = HashMap::new();
-        for (key, value) in base.into_iter().flatten() {
-            merged.insert(key.clone(), value.clone_ref(py));
-        }
-        for (key, value) in dict {
-            // A `None` under an unknown key still has to reach the key check.
-            if !value.bind(py).is_none() || !merged.contains_key(key) {
-                merged.insert(key.clone(), value.clone_ref(py));
-            }
-        }
+        let merged = merge_format_dicts(py, base, dict);
         let format = parse_header_format(py, &merged, &context)?;
 
         let mut matched = false;

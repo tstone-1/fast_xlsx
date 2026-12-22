@@ -73,6 +73,15 @@ pub(crate) enum WrittenAs {
 }
 
 impl WrittenAs {
+    /// The variant of `format` a cell written as `self` carries.
+    pub(crate) fn pick(self, format: &CellFormat) -> &Format {
+        match self {
+            WrittenAs::Date => &format.date,
+            WrittenAs::DateTime => &format.datetime,
+            WrittenAs::Number | WrittenAs::Other => &format.value,
+        }
+    }
+
     /// The format a cell written as `self` carries, or `None` for no format:
     /// the same choice [`write_py_value_with_format`] makes.
     pub(crate) fn format<'a>(

@@ -436,6 +436,8 @@ def df_to_xlsx(
             shorthand keys 'num_format', 'font_name', 'quote_prefix', 'align_horizontal',
             'align_vertical' and 'wrap_text', which override the same key in 'format'.
             Cells are written after DataFrame data, so they can overwrite existing values.
+            A dict without 'value' keeps the cell's content and puts its format keys on top of
+            the format the cell has, e.g. {'B2': {'format': {'bg_color': '#FFFF00'}}}.
             Example: {'B9': 'Label', 'D6': {'value': '000123456789', 'num_format': '@'}}
         page_setup: Dict of print settings for the sheet; every key is optional and
             one left out keeps Excel's default. Keys: orientation ('portrait',
@@ -734,6 +736,8 @@ def dfs_to_xlsx(
             'value' and an optional 'format' dict (the keys column_formats accepts), plus the
             shorthand keys 'num_format', 'font_name', 'quote_prefix', 'align_horizontal',
             'align_vertical' and 'wrap_text', which override the same key in 'format'.
+            A dict without 'value' keeps the cell's content and puts its format keys on top of
+            the format the cell has, e.g. {'B2': {'format': {'bg_color': '#FFFF00'}}}.
             Example: {'B9': 'Label', 'D6': {'value': '000123456789', 'num_format': '@'}}
         page_setup: Dict of print settings for the sheet; every key is optional and
             one left out keeps Excel's default. Keys: orientation ('portrait',

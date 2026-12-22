@@ -1,20 +1,88 @@
 //! Arbitrary cell write application helpers.
 
 use crate::parse::{
-    parse_cell_range, parse_cell_ref, parse_column_format, unwritable_table_header,
+    merge_format_dicts, parse_cell_range, parse_cell_ref, parse_column_format,
+    unwritable_table_header,
 };
 use crate::types::{CellWrite, EffectiveOpts, Hyperlink, RichTextSegment};
-use crate::write::{write_py_value_with_format, CellFormat, DATETIME_NUM_FORMAT, DATE_NUM_FORMAT};
+use crate::write::{
+    write_py_value_with_format, CellFormat, WrittenAs, DATETIME_NUM_FORMAT, DATE_NUM_FORMAT,
+};
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 use rust_xlsxwriter::{Format, Worksheet};
 use std::borrow::Cow;
+use std::collections::HashMap;
+
+/// What a cell carries before a `cells` entry without a `value` formats it.
+///
+/// The crate has no getter for a cell's format, and setting one replaces the
+/// whole of it, so the format is kept here as the dict it was built from.
+pub(crate) struct CellBase {
+    pub(crate) format: HashMap<String, Py<PyAny>>,
+    /// Decides whether the format takes the date or datetime default.
+    pub(crate) written: WrittenAs,
+}
+
+/// The cells of one sheet that a `cells` entry formats without a value. Empty
+/// for almost every export. `write_frame` fills in those inside its frame; the
+/// rest stay as created: no format, no date.
+pub(crate) type FormatBases = HashMap<(u32, u16), CellBase>;
+
+/// Collect the cells that `writes`, all cell-addressed writes on one sheet,
+/// format without a value.
+///
+/// A cell that another option writes is refused: its format belongs to that
+/// option, which has its own place for it. Array formulas are not looked at
+/// here, because [`check_array_writes`] refuses every write into them.
+pub(crate) fn format_only_cells(writes: &[CellWriteSpan<'_>]) -> Result<FormatBases, String> {
+    let mut single = HashMap::new();
+    let mut merged = Vec::new();
+    for write in writes {
+        match write.value {
+            HeaderValue::Cell(_) | HeaderValue::Array => {}
+            HeaderValue::Merge => merged.push(write),
+            HeaderValue::Link(_) | HeaderValue::Rich(_) | HeaderValue::Checkbox => {
+                single.insert((write.first_row, write.first_col), write);
+            }
+        }
+    }
+    let mut bases = FormatBases::new();
+    for target in writes.iter().filter(|w| !w.changes_content()) {
+        let (row, col) = (target.first_row, target.first_col);
+        let other = single.get(&(row, col)).copied().or_else(|| {
+            merged.iter().copied().find(|m| {
+                (m.first_row..=m.last_row).contains(&row)
+                    && (m.first_col..=m.last_col).contains(&col)
+            })
+        });
+        if let Some(other) = other {
+            return Err(format!(
+                "{}: a format without 'value' cannot go on a cell that {} writes; \
+                 give the format there",
+                target.option, other.option
+            ));
+        }
+        bases.insert(
+            (row, col),
+            CellBase {
+                format: HashMap::new(),
+                written: WrittenAs::Other,
+            },
+        );
+    }
+    Ok(bases)
+}
 
 /// Apply arbitrary cell writes to a worksheet
+///
+/// `bases` holds every cell that an entry without a value formats, and is kept
+/// up to date here, so that such an entry builds on an earlier one.
 pub(crate) fn apply_cells(
     py: Python<'_>,
     worksheet: &mut Worksheet,
     cells: &[CellWrite],
+    bases: &mut FormatBases,
 ) -> Result<(), String> {
     let date_format = Format::new().set_num_format(DATE_NUM_FORMAT);
     let datetime_format = Format::new().set_num_format(DATETIME_NUM_FORMAT);
@@ -25,6 +93,19 @@ pub(crate) fn apply_cells(
     let sheet = worksheet.name();
 
     for cell in cells {
+        let position = (cell.row, cell.col);
+        let Some(value) = &cell.value else {
+            let (Some(over), Some(base)) = (&cell.format, bases.get_mut(&position)) else {
+                continue; // extraction requires a format, `format_only_cells` lists the cell
+            };
+            let merged = merge_format_dicts(py, Some(&base.format), over);
+            let format = CellFormat::new(parse_column_format(py, &merged, &cell.context)?);
+            worksheet
+                .set_cell_format(cell.row, cell.col, base.written.pick(&format))
+                .map_err(|e| format!("{}: {}", cell.context, e))?;
+            base.format = merged;
+            continue;
+        };
         let fmt = cell
             .format
             .as_ref()
@@ -33,8 +114,8 @@ pub(crate) fn apply_cells(
         let header_text = cell.header_text.borrow_mut().remove(&sheet);
         let value = header_text
             .as_ref()
-            .map_or_else(|| cell.value.bind(py), |text| text.bind(py).as_any());
-        write_py_value_with_format(
+            .map_or_else(|| value.bind(py), |text| text.bind(py).as_any());
+        let written = write_py_value_with_format(
             worksheet,
             cell.row,
             cell.col,
@@ -45,6 +126,14 @@ pub(crate) fn apply_cells(
         )
         // Explicit cell overrides are disabled on constant-memory sheets.
         .map_err(|e| e.to_string())?;
+        if let Some(base) = bases.get_mut(&position) {
+            base.format = cell
+                .format
+                .as_ref()
+                .map(|format| merge_format_dicts(py, None, format))
+                .unwrap_or_default();
+            base.written = written;
+        }
     }
     Ok(())
 }
@@ -75,6 +164,12 @@ pub(crate) struct CellWriteSpan<'a> {
 impl CellWriteSpan<'_> {
     pub(crate) fn is_array(&self) -> bool {
         matches!(self.value, HeaderValue::Array)
+    }
+
+    /// Whether this replaces what the cell holds. A `cells` entry without a
+    /// value changes the format only, so a header keeps its text.
+    pub(super) fn changes_content(&self) -> bool {
+        !matches!(self.value, HeaderValue::Cell(cell) if cell.value.is_none())
     }
 }
 
@@ -190,7 +285,7 @@ fn check_table_header(
 }
 
 fn cell_header_text<'a>(py: Python<'a>, sheet: &str, cell: &'a CellWrite) -> Option<Cow<'a, str>> {
-    let value = cell.value.bind(py).cast::<PyString>().ok()?;
+    let value = cell.value.as_ref()?.bind(py).cast::<PyString>().ok()?;
     if value.is_exact_instance_of::<PyString>() {
         return Some(value.to_string_lossy());
     }
@@ -216,7 +311,7 @@ pub(crate) fn table_headers<'a>(
         return Ok(Cow::Borrowed(columns));
     }
     let mut final_writes = vec![None; columns.len()];
-    for write in writes {
+    for write in writes.iter().filter(|w| w.changes_content()) {
         if let Some(slot) = final_writes.get_mut(usize::from(write.first_col)) {
             if matches!(write.value, HeaderValue::Merge) {
                 return Err(format!("{} overlaps an Excel table header", write.option));

@@ -99,7 +99,8 @@ fn reject_header_writes(
     let header_row = area.first_row;
     let sheet = area.sheet.to_lowercase();
     let hit = writes.iter().find(|w| {
-        w.sheet.to_lowercase() == sheet
+        w.changes_content()
+            && w.sheet.to_lowercase() == sheet
             && (w.first_row..=w.last_row).contains(&header_row)
             && w.first_col <= area.last_col
             && area.first_col <= w.last_col

@@ -83,6 +83,40 @@ Existing shorthand fields (`num_format`, `font_name`, `quote_prefix`,
 An omitted or `None` format leaves the existing shorthand behavior unchanged.
 The format dictionary is never modified, so it can be shared between cells.
 
+### Format a cell without changing its value
+
+Leave out `value` to keep what the cell holds, for example to mark the cells that a check
+has flagged:
+
+```python
+import datetime
+import xlsxturbo
+import pandas as pd
+
+df = pd.DataFrame({
+    'due': [datetime.date(2026, 1, 31), datetime.date(2026, 2, 28)],
+    'amount': [1234.5, 99.0],
+})
+mark = {'format': {'bg_color': '#FFFF00'}}
+
+xlsxturbo.df_to_xlsx(df, "checked.xlsx",
+    column_formats={'amount': {'num_format': '#,##0.00'}},
+    formula_columns={'double': '=B{row}*2'},
+    cells={'A2': mark, 'B2': mark, 'C2': mark, 'B1': {'format': {'italic': True}}},
+)
+```
+
+- The given keys go on top of the format the cell already has, from `column_formats`,
+  `header_format`, `header_formats`, the date default or an earlier `cells` entry: `B2`
+  keeps `#,##0.00`, and `A2` stays a readable date. `False` switches an inherited key off,
+  and `None` keeps it.
+- It works on data cells, header cells and formula columns, also those of another DataFrame
+  on the same sheet. An empty cell stays empty and gets the format.
+- `'value': None` is different: it clears the cell.
+- At least one format key that is not `None` is needed, or `ConfigurationError` is raised.
+- A cell that `hyperlinks`, `rich_text`, `checkboxes`, `merged_ranges` or `array_formulas`
+  writes is refused, and so is the total row of a table. Give the format in that option.
+
 ## Hyperlinks
 
 Add clickable links to cells:
