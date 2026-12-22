@@ -7,8 +7,8 @@ only exceptions for older versions that need a security patch.
 
 | Version | Supported |
 |---------|-----------|
-| 1.18.x  | Yes -- the current line |
-| 1.13.x - 1.17.x | No -- any Python that runs 1.13 through 1.17 also runs 1.18; upgrade |
+| 1.19.x  | Yes -- the current line |
+| 1.13.x - 1.18.x | No -- any Python that runs 1.13 through 1.18 also runs 1.19; upgrade |
 | 1.12.x  | Security fixes only, while it remains the newest release installable on Python 3.10 |
 | 1.1.x - 1.11.x | No -- any Python that runs 1.1 through 1.11 also runs 1.12; upgrade |
 | 1.0.x   | Security fixes only, while it remains the newest release installable on a supported Python |

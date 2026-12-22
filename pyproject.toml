@@ -8,7 +8,7 @@ build-backend = "maturin"
 
 [project]
 name = "xlsxturbo"
-version = "1.18.0"
+version = "1.19.0"
 description = "High-performance Excel writer with automatic type detection (pandas, polars, CSV)"
 readme = "README.md"
 license = { text = "MIT" }
