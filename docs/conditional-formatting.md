@@ -191,8 +191,11 @@ of the same cells when this one applies.
 | `time_period` | `criteria` | Dates `yesterday`, `today`, `tomorrow`, `last_7_days`, `last_week`, `this_week`, `next_week`, `last_month`, `this_month`, `next_month`, counted from the day the file is opened |
 | `formula` | `formula` | Cells for which the formula, starting with `=`, is true |
 
-A relative reference in a `formula` rule, such as `A2`, refers to the first data cell of
-the column and moves down with each row; `$A$2` stays fixed.
+A relative reference in a `formula` rule is read from the first data cell of the column and
+moves down with each row: in a rule for column A, `A2` tests each cell itself. `$A$2` stays
+fixed. With a pattern key, every matched column gets the same formula text, so `A2` tests
+column A in all of them. To colour whole rows by the value in column A, use the key `'*'`
+with a formula such as `'=$A2="open"'`.
 
 Excel refuses an array constant such as `{1,2}` in a conditional format formula,
 wherever it stands (`'=A2={1}'`, `'=OR(A2={1,2})'`, `'=SUM({1,2})>A1'`), and offers to

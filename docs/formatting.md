@@ -296,6 +296,9 @@ When `autofit=True` is combined with `column_widths` that names specific columns
 A header that carries a filter button, from a `table_style` or from `autofilter=True`, is
 fitted with room for the button beside its text. The cap still applies.
 
+With `autofit=True` and `'_all'`, a short column is not made narrower than Excel's default
+width of 8.43, unless the cap itself is lower. `autofit=True` alone has no such minimum.
+
 ## Merged Cells
 
 Merge cell ranges to create headers, titles, or grouped labels:
