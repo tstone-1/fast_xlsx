@@ -512,6 +512,7 @@ SIGNATURE_CONVERTED = frozenset(
 NESTED_TYPE_PROBES: dict[str, dict[str, Any]] = {
     "column_widths": {"column_widths": {0: "wide"}},
     "header_format": {"header_format": {1: True}},
+    "header_formats": {"header_formats": {"*": {1: True}}},
     "column_formats": {"column_formats": {1: {"bold": True}}},
     "conditional_formats": {"conditional_formats": {1: {"type": "data_bar"}}},
     "formula_columns": {"formula_columns": {"X": 123}},

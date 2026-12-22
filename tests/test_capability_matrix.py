@@ -112,6 +112,7 @@ class TestGeneratorParsers:
             "column_groups",
             "column_widths",
             "header_format",
+            "header_formats",
             "ignore_errors",
             "page_setup",
             "pivot_tables",

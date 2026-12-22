@@ -169,6 +169,14 @@ def _check_header_format(path: str, _factory: PathFactory) -> None:
     assert ws["A1"].font.bold is True
 
 
+def _check_header_formats(path: str, _factory: PathFactory) -> None:
+    """header_formats must format the matched column's header only."""
+    xlsxturbo.df_to_xlsx(_base_df(), path, header_formats={"Score": {"bold": True}})
+    ws = active_ws(load_workbook(path))
+    assert [bool(c.font.b) for c in ws[1]] == [c.value == "Score" for c in ws[1]]
+    assert any(c.value == "Score" for c in ws[1])
+
+
 def _check_column_formats(path: str, _factory: PathFactory) -> None:
     """column_formats must format the matched column's data cells."""
     xlsxturbo.df_to_xlsx(_base_df(), path, column_formats={"Score": {"bold": True}})
@@ -390,6 +398,7 @@ COVERAGE: dict[str, Callable[[str, PathFactory], None]] = {
     "column_widths": _check_column_widths,
     "row_heights": _check_row_heights,
     "header_format": _check_header_format,
+    "header_formats": _check_header_formats,
     "column_formats": _check_column_formats,
     "conditional_formats": _check_conditional_formats,
     "formula_columns": _check_formula_columns,

@@ -48,7 +48,7 @@ xlsxturbo.dfs_to_xlsx([
 - `sparklines`
 - `cells`
 
-Plain `column_widths`, `header_format`, `column_formats` and `pivot_tables` remain supported. So do
+Plain `column_widths`, `header_format`, `header_formats`, `column_formats` and `pivot_tables` remain supported. So do
 `freeze_panes`, `autofilter`, `tab_color`, `page_setup`, `sheet_view`, `protection`, `row_groups`, `column_groups`, `ignore_errors` and `startrow`, which are properties of the sheet
 and need no second pass over the rows. `compression_level`, `properties` and `read_only_recommended` apply too: they
 are set when the file is saved.

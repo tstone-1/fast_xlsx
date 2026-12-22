@@ -75,6 +75,7 @@ Available per-sheet options:
 - `table_name` (str): Custom Excel table name
 - `table_options` (dict): Total row, banding, filter buttons and alt text of this entry's table; `{}` switches a workbook-wide value off (see [Excel tables](tables.md#total-row-banding-and-filter-buttons))
 - `header_format` (dict): Header cell styling
+- `header_formats` (dict): Header cell styling per column, with pattern matching
 - `column_formats` (dict): Column formatting with pattern matching
 - `conditional_formats` (dict): Conditional formatting (color scales, data bars, icons)
 - `array_formulas` (dict) maps output ranges or spill anchors to [array formulas](formulas.md#array-formulas).
@@ -140,7 +141,7 @@ Which entry an option belongs to depends on what the option describes:
 
 | The option describes | Options | Rule |
 |---|---|---|
-| The frame | `header`, `table_style`, `table_name`, `table_options`, `autofilter`, `startrow`, `header_format`, `column_formats`, `conditional_formats`, `formula_columns`, `validations` | Each entry has its own. A keyword argument is the default for every frame |
+| The frame | `header`, `table_style`, `table_name`, `table_options`, `autofilter`, `startrow`, `header_format`, `header_formats`, `column_formats`, `conditional_formats`, `formula_columns`, `validations` | Each entry has its own. A keyword argument is the default for every frame |
 | The whole sheet | `autofit`, `freeze_panes`, `tab_color`, `column_widths`, `row_heights`, `page_setup`, `sheet_view`, `protection`, `row_groups`, `column_groups`, `ignore_errors` | The first entry for the sheet sets them. A later entry that sets one raises `ConfigurationError` |
 | A cell reference | `array_formulas`, `cells`, `merged_ranges`, `hyperlinks`, `comments`, `rich_text`, `images`, `checkboxes`, `textboxes`, `charts`, `sparklines`, `pivot_tables` | Each entry applies what its own options dict gives. A keyword argument is applied once per sheet |
 

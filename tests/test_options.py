@@ -50,6 +50,7 @@ SAMPLE_VALUES: dict[str, Any] = {
     "table_style": "Medium9",
     "table_name": "T1",
     "header_format": {"bold": True},
+    "header_formats": {"Score": {"italic": True}},
     "column_formats": {"Score": {"bold": True}},
     # A data bar deliberately, because the bundle below also sets `sparklines`:
     # that pair made rust_xlsxwriter emit malformed XML until 0.98.1, and it was

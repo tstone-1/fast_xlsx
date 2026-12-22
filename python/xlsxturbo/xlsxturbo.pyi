@@ -289,6 +289,7 @@ def df_to_xlsx(
     read_only_recommended: bool = False,
     ignore_errors: Mapping[str, IgnoreError] | None = None,
     array_formulas: Mapping[str, str | ArrayFormulaOptions] | None = None,
+    header_formats: Mapping[str, HeaderFormat] | None = None,
 ) -> tuple[int, int]:
     """Convert a pandas or polars DataFrame to XLSX format.
 
@@ -323,6 +324,10 @@ def df_to_xlsx(
         table_name: Custom name for the Excel table (requires table_style).
             Effective table names must be unique across the workbook after sanitization.
         header_format: Dict of header cell formatting options.
+        header_formats: Dict mapping column name patterns to header format options.
+            Matched as column_formats is, and against the formula_columns names too;
+            the first match wins. Its keys go on top of header_format; None keeps the
+            base value. Example: {'in_*': {'bg_color': '#DDEBF7'}}
         row_heights: Dict mapping row index to height in points.
         constant_memory: Use streaming mode for minimal RAM usage (default: False).
             When enabled, emits RuntimeWarning and disables: table_style,
@@ -330,7 +335,7 @@ def df_to_xlsx(
             formula_columns, merged_ranges, hyperlinks, comments, validations, rich_text,
             images, checkboxes, textboxes, charts, sparklines, array_formulas, cells and table_options.
             Plain column_widths,
-            header_format, column_formats, pivot_tables, page_setup, sheet_view,
+            header_format, header_formats, column_formats, pivot_tables, page_setup, sheet_view,
             protection, properties, read_only_recommended, freeze_panes, autofilter and tab_color remain
             supported.
         column_formats: Dict mapping column name patterns to format options.
@@ -597,6 +602,7 @@ def dfs_to_xlsx(
     read_only_recommended: bool = False,
     ignore_errors: Mapping[str, IgnoreError] | None = None,
     array_formulas: Mapping[str, str | ArrayFormulaOptions] | None = None,
+    header_formats: Mapping[str, HeaderFormat] | None = None,
 ) -> list[tuple[int, int]]:
     """Write multiple DataFrames to separate sheets in a single workbook.
 
@@ -635,6 +641,10 @@ def dfs_to_xlsx(
         table_name: Custom name for Excel tables (requires table_style). Effective
             table names must be unique across the workbook after sanitization.
         header_format: Dict of header cell formatting options.
+        header_formats: Dict mapping column name patterns to header format options.
+            Matched as column_formats is, and against the formula_columns names too;
+            the first match wins. Its keys go on top of header_format; None keeps the
+            base value. Example: {'in_*': {'bg_color': '#DDEBF7'}}
         row_heights: Dict mapping row index to height in points.
         constant_memory: Use streaming mode (default: False).
             When enabled, emits RuntimeWarning and disables: table_style,
@@ -642,7 +652,7 @@ def dfs_to_xlsx(
             formula_columns, merged_ranges, hyperlinks, comments, validations, rich_text,
             images, checkboxes, textboxes, charts, sparklines, array_formulas, cells and table_options.
             Plain column_widths,
-            header_format, column_formats, pivot_tables, page_setup, sheet_view,
+            header_format, header_formats, column_formats, pivot_tables, page_setup, sheet_view,
             protection, properties, read_only_recommended, freeze_panes, autofilter and tab_color remain
             supported.
         column_formats: Dict mapping column name patterns to format options.

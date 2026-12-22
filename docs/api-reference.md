@@ -175,7 +175,7 @@ usually answers the question faster than the stub does:
 |-------|-----------------|----------|
 | Scalar flag or name | `header`, `autofit`, `table_style`, `freeze_panes`, `autofilter`, `tab_color`, `startrow`, `compression_level`, [`read_only_recommended`](document-properties.md#recommend-opening-read-only) | — |
 | Column-keyed mapping | `column_widths` | Column index (`0`), or `"_all"` for every column |
-| Column-keyed mapping | `column_formats` | Column name, or wildcard pattern such as `"price_*"` |
+| Column-keyed mapping | `column_formats`, `header_formats` | Column name, or wildcard pattern such as `"price_*"` |
 | Column-keyed mapping | `formula_columns` | The name of the new column the formula fills |
 | Cell-keyed mapping | `cells`, `comments`, `images`, `charts` | An A1-style reference such as `"B7"` |
 | Range-keyed mapping | [`array_formulas`](formulas.md#array-formulas) | Output range or spill anchor |

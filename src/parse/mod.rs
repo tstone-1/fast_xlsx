@@ -20,8 +20,9 @@ pub(crate) use civil::{
 pub(crate) use colors::{parse_color, parse_color_enum};
 pub(crate) use context::WithOptionContext;
 pub(crate) use formats::{
-    build_column_formats, parse_column_format, parse_conditional_format, parse_header_format,
-    parse_horizontal_alignment, parse_icon_type, parse_rich_text_format, parse_vertical_alignment,
+    build_column_formats, build_header_formats, parse_column_format, parse_conditional_format,
+    parse_header_format, parse_horizontal_alignment, parse_icon_type, parse_rich_text_format,
+    parse_vertical_alignment,
 };
 pub(crate) use patterns::matches_pattern;
 pub(crate) use tables::{parse_table_style, sanitize_table_name, unwritable_table_header};

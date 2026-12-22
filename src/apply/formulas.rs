@@ -12,7 +12,7 @@ pub(crate) fn apply_formula_columns(
     header_row: Option<u32>,
     data_start_row: u32,
     data_end_row: u32,
-    header_format: Option<&Format>,
+    header_formats: &[Option<Format>],
 ) -> Result<u16, String> {
     let mut col_offset = 0u16;
 
@@ -23,7 +23,7 @@ pub(crate) fn apply_formula_columns(
 
         // Write header for formula column (only when headers are enabled)
         if let Some(header_row) = header_row {
-            if let Some(fmt) = header_format {
+            if let Some(Some(fmt)) = header_formats.get(usize::from(col_offset)) {
                 worksheet
                     .write_string_with_format(header_row, col_idx, col_name, fmt)
                     .map_err(|e| {

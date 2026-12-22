@@ -33,10 +33,11 @@ use extract::{
     extract_array_formulas, extract_cells, extract_charts, extract_checkboxes,
     extract_column_formats, extract_column_groups, extract_column_widths, extract_comments,
     extract_conditional_formats, extract_formula_columns, extract_header_format,
-    extract_hyperlinks, extract_ignore_errors, extract_images, extract_merged_ranges,
-    extract_page_setup, extract_pivot_tables, extract_protection, extract_rich_text,
-    extract_row_groups, extract_row_heights, extract_sheet_info, extract_sheet_view,
-    extract_sparklines, extract_table_options, extract_textboxes, extract_validations,
+    extract_header_formats, extract_hyperlinks, extract_ignore_errors, extract_images,
+    extract_merged_ranges, extract_page_setup, extract_pivot_tables, extract_protection,
+    extract_rich_text, extract_row_groups, extract_row_heights, extract_sheet_info,
+    extract_sheet_view, extract_sparklines, extract_table_options, extract_textboxes,
+    extract_validations,
 };
 use types::pytype_name;
 use types::ExtractedOptions;
@@ -332,6 +333,7 @@ struct RawOptions<'a, 'py> {
     column_groups: Option<&'a Bound<'py, PyAny>>,
     ignore_errors: Option<&'a Bound<'py, PyAny>>,
     array_formulas: Option<&'a Bound<'py, PyAny>>,
+    header_formats: Option<&'a Bound<'py, PyAny>>,
 }
 
 /// Extract and validate all optional write parameters from Python into typed Rust structs.
@@ -348,6 +350,10 @@ fn extract_options(raw: &RawOptions<'_, '_>, sheet: Option<&str>) -> PyResult<Ex
         header_format: raw
             .header_format
             .map(|v| require_dict(v, "header_format").and_then(|d| extract_header_format(&d)))
+            .transpose()?,
+        header_formats: raw
+            .header_formats
+            .map(|v| require_dict(v, "header_formats").and_then(|d| extract_header_formats(&d)))
             .transpose()?,
         column_formats: raw
             .column_formats
@@ -763,6 +769,11 @@ fn csv_to_xlsx(
 ///                 that rewrite, and must not collide with a defined_names entry.
 ///     header_format: Dict with header cell formatting options (default: None)
 ///                    Example: {"bold": True, "bg_color": "#4F81BD", "font_color": "white"}
+///     header_formats: Dict mapping column name patterns to header format dicts
+///                     (default: None). Matched as column_formats is, and against the
+///                     formula_columns names too; the first match wins. Its keys go on
+///                     top of header_format; None keeps the base value.
+///                     Example: {"in_*": {"bg_color": "#DDEBF7"}}
 ///     row_heights: Dict mapping row index (0-based) to height in points (default: None)
 ///                  Example: {0: 20, 5: 30} sets heights for specific rows
 ///     constant_memory: Use constant memory mode for large files (default: False).
@@ -770,7 +781,7 @@ fn csv_to_xlsx(
 ///                      row_heights, autofit, column_widths with autofit cap, conditional_formats,
 ///                      formula_columns, merged_ranges, hyperlinks, comments, validations,
 ///                      rich_text, images, checkboxes, textboxes, charts, sparklines, array_formulas, cells and table_options.
-///                      Plain column_widths, header_format, column_formats, pivot_tables,
+///                      Plain column_widths, header_format, header_formats, column_formats, pivot_tables,
 ///                      page_setup, sheet_view, protection, properties, read_only_recommended, freeze_panes,
 ///                      autofilter and tab_color remain supported.
 ///     column_formats: Dict mapping column name patterns to format dicts (default: None)
@@ -1053,6 +1064,7 @@ fn csv_to_xlsx(
     read_only_recommended = false,
     ignore_errors = None,
     array_formulas = None,
+    header_formats = None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn df_to_xlsx<'py>(
@@ -1099,6 +1111,7 @@ fn df_to_xlsx<'py>(
     read_only_recommended: bool,
     ignore_errors: Option<&Bound<'py, PyAny>>,
     array_formulas: Option<&Bound<'py, PyAny>>,
+    header_formats: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<(u32, u16)> {
     let output = OutputArg::from_py(output_path)?;
     require_supported_dataframe(df, None)?;
@@ -1136,6 +1149,7 @@ fn df_to_xlsx<'py>(
             column_groups,
             ignore_errors,
             array_formulas,
+            header_formats,
         },
         Some(sheet_name),
     )?;
@@ -1253,7 +1267,8 @@ fn version() -> &'static str {
 ///             conditional_formats, formula_columns, merged_ranges, hyperlinks,
 ///             comments, validations, rich_text, images, checkboxes, textboxes, charts,
 ///             sparklines, pivot_tables, cells, startrow, page_setup, sheet_view,
-///             protection, table_options, row_groups, column_groups, ignore_errors, array_formulas
+///             protection, table_options, row_groups, column_groups, ignore_errors, array_formulas,
+///             header_formats
 ///     output_path: Path for the output XLSX file, or a binary file-like
 ///         object (io.BytesIO, a file opened 'wb') to write the workbook into
 ///     header: Include column names as header row (default: True)
@@ -1285,13 +1300,18 @@ fn version() -> &'static str {
 ///                 that rewrite, and must not collide with a defined_names entry.
 ///     header_format: Dict with header cell formatting options (default: None)
 ///                    Example: {"bold": True, "bg_color": "#4F81BD", "font_color": "white"}
+///     header_formats: Dict mapping column name patterns to header format dicts
+///                     (default: None). Matched as column_formats is, and against the
+///                     formula_columns names too; the first match wins. Its keys go on
+///                     top of header_format; None keeps the base value.
+///                     Example: {"in_*": {"bg_color": "#DDEBF7"}}
 ///     row_heights: Dict mapping row index (0-based) to height in points (default: None)
 ///     constant_memory: Use constant memory mode for large files (default: False).
 ///                      Emits a RuntimeWarning and disables: table_style,
 ///                      row_heights, autofit, column_widths with autofit cap, conditional_formats,
 ///                      formula_columns, merged_ranges, hyperlinks, comments, validations,
 ///                      rich_text, images, checkboxes, textboxes, charts, sparklines, array_formulas, cells and table_options.
-///                      Plain column_widths, header_format, column_formats, pivot_tables,
+///                      Plain column_widths, header_format, header_formats, column_formats, pivot_tables,
 ///                      page_setup, sheet_view, protection, properties, read_only_recommended, freeze_panes,
 ///                      autofilter and tab_color remain supported.
 ///     column_formats: Dict mapping column name patterns to format dicts (default: None)
@@ -1555,6 +1575,7 @@ fn version() -> &'static str {
     read_only_recommended = false,
     ignore_errors = None,
     array_formulas = None,
+    header_formats = None,
 ))]
 #[allow(clippy::too_many_arguments)]
 fn dfs_to_xlsx<'py>(
@@ -1600,6 +1621,7 @@ fn dfs_to_xlsx<'py>(
     read_only_recommended: bool,
     ignore_errors: Option<&Bound<'py, PyAny>>,
     array_formulas: Option<&Bound<'py, PyAny>>,
+    header_formats: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Vec<(u32, u16)>> {
     let output = OutputArg::from_py(output_path)?;
     if sheets.is_empty() {
@@ -1645,6 +1667,7 @@ fn dfs_to_xlsx<'py>(
             column_groups,
             ignore_errors,
             array_formulas,
+            header_formats,
         },
         None,
     )?;

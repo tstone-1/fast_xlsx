@@ -1,7 +1,7 @@
 # Formatting
 
 Cell appearance is controlled by three groups of options: the header row
-(`header_format`), the data columns (`column_formats`, matched by name or pattern), and
+(`header_format`, and `header_formats` per column), the data columns (`column_formats`, matched by name or pattern), and
 the sheet geometry (widths, heights, merged ranges). Format dictionaries reject unknown
 keys rather than ignoring them, so a typo is an error and not a silently missing
 style.
@@ -48,11 +48,44 @@ xlsxturbo.df_to_xlsx(df, "styled.xlsx", header_format={
 format is drawn over the table style, so a background colour in `header_format` replaces
 the style's header colour.
 
-> **Note:** Unknown keys (e.g. `'color'` instead of `'font_color'`) and wrong value types raise an error listing the valid options. Applies to `header_format`, `column_formats`, `conditional_formats[...]['format']`, `images`, `validations`, `textboxes`, `charts`, `sparklines`, and `rich_text` segment formats.
+### Header Format per Column
+
+`header_formats` formats the headers of single columns, for example to show which columns
+belong together. Its keys are column names or patterns, matched as in
+[`column_formats`](#column-formatting), and the first match wins:
+
+```python
+import xlsxturbo
+import pandas as pd
+
+df = pd.DataFrame({'in_qty': [2], 'in_price': [5.0], 'check': ['ok']})
+
+xlsxturbo.df_to_xlsx(
+    df,
+    "groups.xlsx",
+    header_format={'bold': True},
+    header_formats={
+        'in_*': {'bg_color': '#DDEBF7'},
+        'out_*': {'bg_color': '#E2EFDA'},
+        'check': {'bg_color': '#EDEDED', 'bold': False},
+    },
+    formula_columns={'out_total': '=A{row}*B{row}'},
+)
+```
+
+- The matched format goes on top of `header_format`, as if both were written in one
+  dictionary: `in_qty` is bold and blue, and `check` is not bold. A key set to `None` keeps
+  the value of `header_format`.
+- The names in `formula_columns` can be matched too.
+- A pattern that matches no column raises `ConfigurationError`. With `header=False` the
+  option has no effect, but it is still checked.
+- An entry in `cells` for a header cell replaces its value and its format.
+
+> **Note:** Unknown keys (e.g. `'color'` instead of `'font_color'`) and wrong value types raise an error listing the valid options. Applies to `header_format`, `header_formats`, `column_formats`, `conditional_formats[...]['format']`, `images`, `validations`, `textboxes`, `charts`, `sparklines`, and `rich_text` segment formats.
 >
 > `rich_text` segments accept **font-level keys only** (`bold`, `italic`, `underline`, `font_color`, `font_size`, `font_name`, `strikethrough`, `font_script`). A segment is an inline run inside one cell, so cell-level keys - `bg_color`, borders, `align_horizontal`/`align_vertical`, `wrap_text`, `quote_prefix` - would never render and are rejected rather than silently ignored. Format the cell itself via `column_formats` or `cells` instead.
 >
-> Column patterns in `column_formats`, `conditional_formats`, and `validations` must match at least one DataFrame column. A zero-match exact name or wildcard raises `ValueError` instead of silently omitting the requested behavior.
+> Column patterns in `header_formats`, `column_formats`, `conditional_formats`, and `validations` must match at least one DataFrame column. A zero-match exact name or wildcard raises `ValueError` instead of silently omitting the requested behavior.
 
 ## Column Formatting
 
@@ -133,7 +166,7 @@ xlsxturbo.df_to_xlsx(df, "report.xlsx", column_formats={
 
 ## More Format Keys
 
-These keys work in `header_format`, `column_formats`, `merged_ranges`, `cells` and
+These keys work in `header_format`, `header_formats`, `column_formats`, `merged_ranges`, `cells` and
 `checkboxes` formats. The last column says whether a conditional format rule's `format`
 takes the key too, and the second whether a `rich_text` segment does.
 

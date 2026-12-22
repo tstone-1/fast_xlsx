@@ -52,6 +52,7 @@ const SHEET_OPTION_NAMES: &[&str] = &[
     "column_groups",
     "ignore_errors",
     "array_formulas",
+    "header_formats",
 ];
 
 /// Helper: extract a nested option value, classifying a conversion failure as a
@@ -315,6 +316,13 @@ pub(crate) fn extract_sheet_info<'py>(
             "header_format",
             header_format,
             extract_header_format
+        );
+        extract_dict_field!(
+            opts,
+            config,
+            "header_formats",
+            header_formats,
+            extract_header_formats
         );
         extract_dict_field!(
             opts,
@@ -792,21 +800,35 @@ pub(crate) fn extract_header_format(
 pub(crate) fn extract_column_formats(
     py_dict: &Bound<'_, pyo3::types::PyDict>,
 ) -> PyResult<IndexMap<String, HashMap<String, Py<PyAny>>>> {
+    extract_pattern_formats(py_dict, "column_formats")
+}
+
+/// Extract header_formats from Python dict (pattern -> header format dict)
+pub(crate) fn extract_header_formats(
+    py_dict: &Bound<'_, pyo3::types::PyDict>,
+) -> PyResult<IndexMap<String, HashMap<String, Py<PyAny>>>> {
+    extract_pattern_formats(py_dict, "header_formats")
+}
+
+/// Extract a dict of column name or pattern -> format dict, naming `option` in
+/// every error. The order is kept: the first matching pattern wins.
+fn extract_pattern_formats(
+    py_dict: &Bound<'_, pyo3::types::PyDict>,
+    option: &str,
+) -> PyResult<IndexMap<String, HashMap<String, Py<PyAny>>>> {
     let mut col_fmts: IndexMap<String, HashMap<String, Py<PyAny>>> = IndexMap::new();
     for (pattern, fmt_dict) in py_dict.iter() {
-        let pattern_str: String = extract_typed!(
-            pattern,
-            "a string column name or pattern",
-            "column_formats key"
-        );
+        let pattern_str: String =
+            extract_typed!(pattern, "a string column name or pattern", "{} key", option);
         let inner_dict = fmt_dict.cast::<pyo3::types::PyDict>().map_err(|_| {
             crate::errors::configuration_type(format!(
-                "column_formats['{}']: expected dict, got {}",
+                "{}['{}']: expected dict, got {}",
+                option,
                 pattern_str,
                 pytype_name(&fmt_dict)
             ))
         })?;
-        let inner = pydict_to_hashmap(inner_dict, &format!("column_formats['{}']", pattern_str))?;
+        let inner = pydict_to_hashmap(inner_dict, &format!("{}['{}']", option, pattern_str))?;
         col_fmts.insert(pattern_str, inner);
     }
     Ok(col_fmts)

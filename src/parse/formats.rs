@@ -747,6 +747,59 @@ pub(crate) fn parse_column_format(
     parse_format_dict(py, fmt_dict, FormatScope::Column, context)
 }
 
+/// Build the header format of each name in `names`: the frame's columns, then
+/// the formula columns.
+///
+/// The first matching pattern of `overrides` wins, as in
+/// [`build_column_formats`]. Its keys replace those of `base` one by one, a
+/// `None` keeping the base value, and only the merged dict is parsed: a key such
+/// as `border_left_color` may rest on a border that `base` sets.
+pub(crate) fn build_header_formats(
+    py: Python<'_>,
+    names: &[&str],
+    base: Option<&HashMap<String, Py<PyAny>>>,
+    overrides: Option<&IndexMap<String, HashMap<String, Py<PyAny>>>>,
+) -> Result<Vec<Option<Format>>, String> {
+    let base_format = base
+        .map(|dict| parse_header_format(py, dict, "header_format"))
+        .transpose()?;
+    let mut formats = vec![base_format; names.len()];
+    let Some(overrides) = overrides else {
+        return Ok(formats);
+    };
+
+    let mut decided = vec![false; names.len()];
+    for (pattern, dict) in overrides {
+        let context = format!("header_formats['{pattern}']");
+        let mut merged: HashMap<String, Py<PyAny>> = HashMap::new();
+        for (key, value) in base.into_iter().flatten() {
+            merged.insert(key.clone(), value.clone_ref(py));
+        }
+        for (key, value) in dict {
+            // A `None` under an unknown key still has to reach the key check.
+            if !value.bind(py).is_none() || !merged.contains_key(key) {
+                merged.insert(key.clone(), value.clone_ref(py));
+            }
+        }
+        let format = parse_header_format(py, &merged, &context)?;
+
+        let mut matched = false;
+        for (index, name) in names.iter().enumerate() {
+            if matches_pattern(name, pattern) {
+                matched = true;
+                if !decided[index] {
+                    decided[index] = true;
+                    formats[index] = Some(format.clone());
+                }
+            }
+        }
+        if !matched {
+            return Err(format!("{context}: pattern matched no columns"));
+        }
+    }
+    Ok(formats)
+}
+
 /// Build a vector of column formats, one for each column.
 /// Returns None for columns with no matching pattern.
 /// Uses IndexMap to preserve pattern order - first matching pattern wins.

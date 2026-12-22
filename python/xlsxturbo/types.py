@@ -1313,7 +1313,7 @@ class TableOptions(TypedDict, total=False):
 class SheetOptions(TypedDict, total=False):
     """Per-sheet options for dfs_to_xlsx. All fields are optional.
 
-    For the dict/list-valued options below (column_widths, header_format,
+    For the dict/list-valued options below (column_widths, header_format, header_formats,
     column_formats, conditional_formats, formula_columns, array_formulas, merged_ranges,
     hyperlinks, comments, validations, rich_text, images, checkboxes,
     textboxes, charts, sparklines, pivot_tables, cells, page_setup,
@@ -1345,6 +1345,7 @@ class SheetOptions(TypedDict, total=False):
     row_heights: Mapping[int, int | float] | None
     table_name: str | None
     header_format: HeaderFormat | None
+    header_formats: Mapping[str, HeaderFormat] | None  # Pattern -> header format, on top of header_format
     column_formats: Mapping[str, ColumnFormat] | None  # Pattern -> format ('prefix*', '*suffix', '*contains*', exact)
     conditional_formats: Mapping[str, ConditionalFormat | Sequence[ConditionalFormat]] | None  # Column -> config
     array_formulas: Mapping[str, str | ArrayFormulaOptions] | None

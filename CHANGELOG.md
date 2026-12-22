@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `header_formats` formats the headers of single columns by name or pattern, on top of
+  `header_format`. It also matches the names in `formula_columns` and works in
+  constant-memory mode (#94).
+
 ### Fixed
 
 - `column_widths={"_all": ...}` now also sizes the columns added by `formula_columns`,

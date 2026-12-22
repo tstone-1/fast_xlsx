@@ -194,6 +194,7 @@ class ExportOptions:
 
     # Formatting
     header_format: HeaderFormat | None = _UNSET
+    header_formats: Mapping[str, HeaderFormat] | None = _UNSET
     column_formats: Mapping[str, ColumnFormat] | None = _UNSET
     conditional_formats: Mapping[str, ConditionalFormat | Sequence[ConditionalFormat]] | None = _UNSET
 

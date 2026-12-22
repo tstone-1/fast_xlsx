@@ -1065,6 +1065,7 @@ pub(crate) struct SheetConfig {
     pub(crate) column_groups: Option<Vec<OutlineGroup>>,
     pub(crate) array_formulas: Option<IndexMap<String, ArrayFormula>>,
     pub(crate) ignore_errors: Option<IndexMap<String, IgnoredError>>,
+    pub(crate) header_formats: Option<IndexMap<String, HashMap<String, Py<PyAny>>>>, // Pattern -> header format dict (ordered)
 }
 
 /// Where a sheet's panes are frozen.
@@ -1279,6 +1280,7 @@ define_options! {
     column_groups: Vec<OutlineGroup>,
     array_formulas: IndexMap<String, ArrayFormula>,
     ignore_errors: IndexMap<String, IgnoredError>,
+    header_formats: IndexMap<String, HashMap<String, Py<PyAny>>>,
 }
 
 /// The complex options addressed by an absolute cell reference. On a sheet that
@@ -1306,6 +1308,7 @@ pub(crate) const CELL_ADDRESSED_OPTIONS: &[&str] = &[
 #[cfg(test)]
 pub(crate) const FRAME_BOUND_OPTIONS: &[&str] = &[
     "header_format",
+    "header_formats",
     "column_formats",
     "conditional_formats",
     "formula_columns",

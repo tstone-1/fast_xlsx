@@ -11,7 +11,7 @@ use crate::apply::{
 };
 use crate::errors::FileFailure;
 use crate::parse::{
-    build_column_formats, matches_pattern, parse_header_format, parse_table_style, parse_value,
+    build_column_formats, build_header_formats, matches_pattern, parse_table_style, parse_value,
     sanitize_table_name, MAX_COLUMN_1BASED, MAX_ROW_1BASED,
 };
 use crate::types::{
@@ -755,13 +755,6 @@ pub(crate) fn write_frame(
     let date_format = Format::new().set_num_format(DATE_NUM_FORMAT);
     let datetime_format = Format::new().set_num_format(DATETIME_NUM_FORMAT);
 
-    // Parse header format if provided
-    let header_fmt = if let Some(fmt_dict) = opts.header_format {
-        Some(parse_header_format(py, fmt_dict, "header_format").map_err(ConvertError::Config)?)
-    } else {
-        None
-    };
-
     let mut row_idx: u32 = config.startrow;
 
     // Get column names
@@ -769,6 +762,18 @@ pub(crate) fn write_frame(
     let columns: Vec<String> = extract_columns(df, is_polars).map_err(ConvertError::Config)?;
 
     let col_count = excel_column_count(columns.len()).map_err(ConvertError::Config)?;
+
+    // One header format per column, the formula columns last. Checked even when
+    // no header is written, and against the formula names even when those
+    // columns are skipped, so that a wrong option is refused in every mode.
+    let header_names: Vec<&str> = columns
+        .iter()
+        .chain(opts.formula_columns.into_iter().flat_map(IndexMap::keys))
+        .map(String::as_str)
+        .collect();
+    let header_fmts =
+        build_header_formats(py, &header_names, opts.header_format, opts.header_formats)
+            .map_err(ConvertError::Config)?;
 
     // Build column formats if provided
     let col_formats: Vec<Option<CellFormat>> = if let Some(cf) = opts.column_formats {
@@ -868,7 +873,7 @@ pub(crate) fn write_frame(
                 max_lens[col_idx] = col_name.chars().count();
                 header_lens[col_idx] = max_lens[col_idx];
             }
-            if let Some(ref fmt) = header_fmt {
+            if let Some(fmt) = &header_fmts[col_idx] {
                 worksheet
                     .write_string_with_format(row_idx, col, col_name, fmt)
                     .map_err(|e| {
@@ -1041,7 +1046,7 @@ pub(crate) fn write_frame(
         row_idx,
         row_count,
         config,
-        header_fmt.as_ref(),
+        &header_fmts,
         opts,
         table_options.map(|options| (options, column_totals.as_slice())),
     )
@@ -1379,6 +1384,7 @@ pub(crate) fn write_configured_sheet(
 const CONSTANT_MEMORY_SAFE_OPTIONS: &[&str] = &[
     "column_widths",
     "header_format",
+    "header_formats",
     "column_formats",
     "pivot_tables",
     "page_setup",
@@ -1448,7 +1454,7 @@ fn apply_frame_features(
     last_row_idx: u32,
     row_count: usize,
     config: &WriteConfig<'_>,
-    header_fmt: Option<&Format>,
+    header_fmts: &[Option<Format>],
     opts: &EffectiveOpts<'_>,
     table_setup: Option<(&TableOptions, &[Option<&TableColumnTotal>])>,
 ) -> Result<u16, String> {
@@ -1481,11 +1487,12 @@ fn apply_frame_features(
             table = apply_table_options(table, options);
 
             let has_totals = options.has_total_row() && totals.iter().any(Option::is_some);
-            if header_fmt.is_some() || has_totals {
+            let own_header_fmts = &header_fmts[..columns.len()];
+            if own_header_fmts.iter().any(Option::is_some) || has_totals {
                 let table_columns: Vec<TableColumn> = (0..columns.len())
                     .map(|index| {
                         let mut column = TableColumn::new();
-                        if let Some(fmt) = header_fmt {
+                        if let Some(fmt) = &own_header_fmts[index] {
                             column = column.set_header_format(fmt);
                         }
                         match totals.get(index) {
@@ -1522,7 +1529,7 @@ fn apply_frame_features(
                 config.include_header.then_some(config.startrow),
                 data_row_start,
                 data_row_end,
-                header_fmt,
+                &header_fmts[columns.len()..],
             )?;
             total_col_count = col_count
                 .checked_add(formula_cols_added)
