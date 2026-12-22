@@ -17,9 +17,10 @@ fn set_width(worksheet: &mut Worksheet, col_idx: u16, width: f64) -> Result<(), 
 }
 
 /// Apply an explicitly-given column width for every key in `widths` that
-/// names a column index at or beyond `col_count` (i.e. outside the data
-/// range the `0..col_count` loops in this module cover). `"_all"` is a
-/// global cap over the data columns only, so it never applies here.
+/// names a column index at or beyond `col_count` (i.e. outside the
+/// written range the `0..col_count` loops in this module cover). `"_all"`
+/// covers the written columns only, formula columns included, so it never
+/// applies here.
 /// Extraction (`extract_column_widths`) already validated every integer key
 /// fits Excel's column range, so a stray non-integer/"_all" key is just
 /// skipped rather than erroring again here.

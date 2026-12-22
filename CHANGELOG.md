@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `column_widths={"_all": ...}` now also sizes the columns added by `formula_columns`,
+  which kept Excel's default width. With `autofit=True` they are fitted to their header,
+  up to the cap (#93).
+
 ## [1.18.0] - 2026-12-21
 
 ### Added

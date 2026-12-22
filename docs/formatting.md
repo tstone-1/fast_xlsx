@@ -299,6 +299,10 @@ fitted with room for the button beside its text. The cap still applies.
 With `autofit=True` and `'_all'`, a short column is not made narrower than Excel's default
 width of 8.43, unless the cap itself is lower. `autofit=True` alone has no such minimum.
 
+`'_all'` also covers the columns added by `formula_columns`. With `autofit=True` they are
+fitted to their header, because the results of the formulas are not known until Excel
+calculates them.
+
 ## Merged Cells
 
 Merge cell ranges to create headers, titles, or grouped labels:

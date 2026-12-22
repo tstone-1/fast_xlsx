@@ -614,10 +614,11 @@ fn check_frame_layout(
     Ok(())
 }
 
-/// The column extent of a sheet over every frame written to it: the widest
-/// frame, and per column the widest estimated content.
+/// The column extent of a sheet over every frame written to it, formula
+/// columns included: the widest frame, and per column the widest estimated
+/// content.
 fn sheet_extent(frames: &[&FrameOutcome]) -> (u16, Vec<f64>) {
-    let col_count = frames.iter().map(|f| f.col_count).max().unwrap_or(0);
+    let col_count = frames.iter().map(|f| f.total_cols).max().unwrap_or(0);
     let mut widths: Vec<f64> = Vec::new();
     for frame in frames {
         for (column, &width) in frame.content_widths.iter().enumerate() {

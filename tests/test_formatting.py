@@ -108,6 +108,51 @@ class TestColumnWidthCap:
         assert 20 <= w_long < 21, f"Long col width {w_long} should be <= 21"
         wb.close()
 
+    @pytest.mark.parametrize("frame_type", [pd.DataFrame, pl.DataFrame])
+    @pytest.mark.parametrize(
+        ("options", "low", "high"),
+        [
+            # 24 characters + 1, then the padding the writer stores with a width.
+            ({"autofit": True, "column_widths": {"_all": 50}}, 25, 26),
+            ({"autofit": True, "column_widths": {"_all": 12}}, 12, 13),
+            ({"autofit": True, "column_widths": {"_all": 50, 2: 30}}, 30, 31),
+            ({"column_widths": {"_all": 50}}, 50, 51),
+            # The filter spans the formula columns, a table stops before them.
+            ({"autofit": True, "autofilter": True, "column_widths": {"_all": 50}}, 27, 28.5),
+            ({"autofit": True, "table_style": "Medium2", "column_widths": {"_all": 50}}, 25, 26),
+            ({"autofit": True, "header": False, "column_widths": {"_all": 50}}, 8.43, 9.5),
+        ],
+    )
+    def test_all_covers_formula_columns(
+        self, tmp_xlsx: str, frame_type: Any, options: dict[str, Any], low: float, high: float
+    ) -> None:
+        """Size a formula column by '_all' like the columns of the frame (#93)."""
+        df = frame_type({"Item": ["Chair", "Desk"], "Net": [100, 250]})
+        formulas = {"Total including shipping": "=B{row}+20"}
+        xlsxturbo.df_to_xlsx(df, tmp_xlsx, formula_columns=formulas, **options)
+        wb = load_workbook(tmp_xlsx)
+        assert low <= _stored_width(active_ws(wb), "C") < high
+        wb.close()
+
+    @pytest.mark.parametrize(("autofit", "low", "high"), [(True, 25, 26), (False, 50, 51)])
+    def test_all_covers_formula_columns_of_every_frame(
+        self, tmp_xlsx: str, autofit: bool, low: float, high: float
+    ) -> None:
+        """The widest header counts when two frames on one sheet add formula columns."""
+        df = pd.DataFrame({"Item": ["Chair"], "Net": [100]})
+        xlsxturbo.dfs_to_xlsx(
+            [
+                (df, "S", {"formula_columns": {"Sum": "=B{row}"}}),
+                (df, "S", {"startrow": 5, "formula_columns": {"Total including shipping": "=B{row}"}}),
+            ],
+            tmp_xlsx,
+            autofit=autofit,
+            column_widths={"_all": 50},
+        )
+        wb = load_workbook(tmp_xlsx)
+        assert low <= _stored_width(wb["S"], "C") < high
+        wb.close()
+
     def test_empty_column_widths_does_not_suppress_autofit_per_sheet(self, tmp_xlsx: str) -> None:
         """A per-sheet column_widths={} combined with autofit=True no longer suppresses autofit.
 

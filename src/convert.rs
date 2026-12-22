@@ -705,9 +705,8 @@ pub(crate) struct FrameOutcome {
     pub(crate) total_rows: u32,
     /// Columns written, formula columns included.
     pub(crate) total_cols: u16,
-    /// Columns of the frame itself, which is what column widths are fitted to.
-    pub(crate) col_count: u16,
-    /// Estimated width per frame column; empty unless the capped autofit is on.
+    /// Estimated width per written column, formula columns included; empty
+    /// unless the capped autofit is on.
     pub(crate) content_widths: Vec<f64>,
     /// The header texts in column order, formula columns last: what a pivot
     /// table over this frame takes as its field names.
@@ -1018,7 +1017,7 @@ pub(crate) fn write_frame(
         } else {
             0.0
         };
-    let content_widths: Vec<f64> = if track_widths {
+    let mut content_widths: Vec<f64> = if track_widths {
         max_lens
             .iter()
             .zip(&header_lens)
@@ -1089,6 +1088,23 @@ pub(crate) fn write_frame(
     if let Some(formulas) = opts.formula_columns {
         let added = usize::from(total_cols - col_count);
         header_names.extend(formulas.keys().take(added).cloned());
+        if track_widths {
+            // Only the header has a known length: no formula is calculated
+            // here. A plain-range autofilter spans these columns; a table and
+            // its buttons stop before them.
+            let button = if config.autofilter {
+                FILTER_BUTTON_WIDTH
+            } else {
+                0.0
+            };
+            content_widths.extend(formulas.keys().take(added).map(|name| {
+                if config.include_header {
+                    (name.chars().count() as f64 + 1.0 + button).max(8.43)
+                } else {
+                    8.43
+                }
+            }));
+        }
     }
 
     Ok(FrameOutcome {
@@ -1096,7 +1112,6 @@ pub(crate) fn write_frame(
         rows: row_idx - config.startrow,
         total_rows: u32::from(total_row),
         total_cols,
-        col_count,
         content_widths,
         header_names,
     })
@@ -1345,7 +1360,7 @@ pub(crate) fn write_configured_sheet(
         worksheet,
         config,
         &opts,
-        frame.col_count,
+        frame.total_cols,
         &frame.content_widths,
     )
     .map_err(ConvertError::Config)?;
@@ -1538,7 +1553,8 @@ fn apply_frame_features(
 ///
 /// `config` and `opts` are those of the first entry for the sheet, which is the
 /// one that decides them. `col_count` and `content_widths` cover every frame on
-/// the sheet: the widest frame, and per column the widest estimate.
+/// the sheet, formula columns included: the widest frame, and per column the
+/// widest estimate.
 ///
 /// In constant_memory mode autofit and row heights are skipped; plain column
 /// widths, the page setup, the sheet view, the tab colour and the freeze panes
