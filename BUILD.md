@@ -295,6 +295,8 @@ After pushing the tag:
    The package-specific age exception admits the new upload while other packages keep the usual cutoff.
    `--refresh-package` is needed because uv answers from its cached index: without it the 1.15.2 check
    failed with "there is no version of xlsxturbo==1.15.2" minutes after PyPI listed all six files.
+   The same error can still appear with the flag in the first minutes after the upload, as with 1.19.0:
+   wait a minute and run the command again.
 
    ```bash
    uv run --no-project --refresh-package xlsxturbo --exclude-newer-package "xlsxturbo=0 days" --with xlsxturbo==X.Y.Z python -c "import xlsxturbo; assert xlsxturbo.__version__ == 'X.Y.Z'"
