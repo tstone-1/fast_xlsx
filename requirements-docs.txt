@@ -9,5 +9,5 @@
 # Zensical builds the site from `mkdocs.yml`; it replaced Material for MkDocs, which
 # reaches end of life on 2027-05-05. pymdown-extensions stays pinned here although
 # Zensical requires only `>=11.0`, so the Markdown extensions cannot move by themselves.
-zensical==0.1.6
+zensical==0.1.7
 pymdown-extensions==14.0
